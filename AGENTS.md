@@ -133,7 +133,6 @@ Persistent state lives under `~/.prompthub/` (`DATA_DIR`): `cache.db`, `activity
 | `docs/architecture/` | ADRs and design docs |
 | `docs/api/` | OpenAPI spec, integration examples |
 | `docs/agent-guides/` | Short agent-facing references (project map, build/test/verify, config locations, MCP routing) |
-| `docs/wiki/` | LLM-maintained knowledge wiki (`/wiki-*` commands) |
 | `docs/notes/` | Working notes, research, plans; not authoritative |
 
 ### Post-implementation doc queue
