@@ -247,11 +247,14 @@ class RepositoryIndexer:
             if old and old.content_hash == content_hash:
                 continue
             embeddings = self.embedder.embed([chunk.text for chunk in chunks])
+            metadatas: list[dict[str, object]] = [
+                dict(chunk.metadata()) for chunk in chunks
+            ]
             self.vector_store.upsert(
                 [chunk.chunk_id for chunk in chunks],
                 [chunk.text for chunk in chunks],
                 embeddings,
-                [chunk.metadata() for chunk in chunks],
+                metadatas,
             )
             if old:
                 current_ids = {chunk.chunk_id for chunk in chunks}

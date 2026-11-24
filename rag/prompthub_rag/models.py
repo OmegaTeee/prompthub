@@ -16,12 +16,14 @@ def select_device(requested: str = "auto", *, torch_module: Any | None = None) -
         if requested not in {"cuda", "mps", "cpu"}:
             raise ValueError(f"Unsupported RAG device: {requested}")
         return requested
-    if torch_module is None:
-        import torch as torch_module
+    torch_lib = torch_module
+    if torch_lib is None:
+        import torch
 
-    if torch_module.cuda.is_available():
+        torch_lib = torch
+    if torch_lib.cuda.is_available():
         return "cuda"
-    if torch_module.backends.mps.is_available():
+    if torch_lib.backends.mps.is_available():
         return "mps"
     return "cpu"
 
@@ -128,6 +130,9 @@ class QwenReranker:
         tokenizer = self._tokenizer
         model = self._model
         torch = self._torch
+        assert tokenizer is not None
+        assert model is not None
+        assert torch is not None
         true_id = tokenizer.convert_tokens_to_ids("yes")
         false_id = tokenizer.convert_tokens_to_ids("no")
         pairs = [

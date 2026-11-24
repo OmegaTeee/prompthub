@@ -9,6 +9,27 @@ Reference for what PromptHub does once it is running. Setup is in [getting-start
 - [OpenAI-compatible API](#openai-compatible-api)
 - [Progressive tool disclosure](#progressive-tool-disclosure)
 - [Privacy levels and cloud fallback](#privacy-levels-and-cloud-fallback)
+- [Repository RAG and Ornith proposals](#repository-rag-and-ornith-proposals)
+
+## Repository RAG and Ornith proposals
+
+The optional `qwenstack-rag` MCP server indexes eligible Git-tracked PromptHub
+source, configuration, and current documentation. It uses
+`Qwen3-Embedding-0.6B` for dense retrieval, `Qwen3-Reranker-0.6B` to select the
+best excerpts, and the local `ornith-1.5-9b` LM Studio alias for grounded
+answers and patch proposals.
+
+The server is off by default. Start it through PromptHub's server controls, then
+use `rag_search`, `rag_ask`, `rag_sync`, `rag_status`, or
+`rag_propose_change`. Search and answers include repository path and line
+citations. Synchronization changes only the rebuildable index under
+`~/.prompthub/rag/`.
+
+Ornith cannot apply code through MCP. Proposals are stored outside Git, limited
+to `rag/**`, and must be reviewed before running the digest-gated
+`ragctl apply <id> --digest <sha256>` command. The command checks the Git base,
+target cleanliness, symlinks, path traversal, binary patches, and
+`git apply --check`; it never commits.
 
 ## Prompt enhancement
 

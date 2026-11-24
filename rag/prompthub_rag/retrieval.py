@@ -76,8 +76,8 @@ class RetrievalService:
             SearchHit(
                 chunk_id=candidate.chunk_id,
                 path=str(candidate.metadata["path"]),
-                start_line=int(candidate.metadata["start_line"]),
-                end_line=int(candidate.metadata["end_line"]),
+                start_line=int(str(candidate.metadata["start_line"])),
+                end_line=int(str(candidate.metadata["end_line"])),
                 symbol=(
                     str(candidate.metadata["symbol"])
                     if candidate.metadata.get("symbol")

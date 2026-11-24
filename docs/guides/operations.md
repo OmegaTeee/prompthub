@@ -163,6 +163,36 @@ After changing models, run `curl http://localhost:9090/clients/<name>/model-prof
 
 ## Advanced configuration
 
+### QwenStack-RAG
+
+Install the isolated environment and register its local PromptHub token:
+
+```bash
+python3 -m venv rag/.venv
+rag/.venv/bin/pip install -e rag
+cd app && python scripts/manage-keys.py set rag_maintainer_api_key
+# Enter: sk-prompthub-rag-maintainer-001
+```
+
+The server is intentionally on demand because its embedding and reranker models
+consume substantial memory. Start it with PromptHub's `prompthub_start_server`
+tool or `POST /servers/qwenstack-rag/start`. The first sync downloads missing
+Qwen models through the Hugging Face cache. Models may be prefetched with
+`hf cache download Qwen/Qwen3-Embedding-0.6B` and
+`hf cache download Qwen/Qwen3-Reranker-0.6B`.
+
+`rag_ask` and `rag_propose_change` ensure Ornith is loaded with the
+`ornith-1.5-9b` identifier, 8,192-token context, two parallel slots, and 0.75
+GPU offload. `rag_search` and `rag_sync` do not load Ornith.
+
+```bash
+rag/.venv/bin/ragctl status
+rag/.venv/bin/ragctl sync
+rag/.venv/bin/ragctl models ensure
+rag/.venv/bin/ragctl proposal show <id>
+rag/.venv/bin/ragctl apply <id> --digest <sha256>
+```
+
 ### Adding or changing MCP servers
 
 Edit `app/configs/mcp-servers.json` (override path with `MCP_SERVERS_CONFIG`). Per server: `command`, `args`, `env`, `auto_start`, `restart_on_failure`. Then restart the router, or manage one server live:

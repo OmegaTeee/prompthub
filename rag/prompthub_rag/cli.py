@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import RagSettings
+from .ornith import RagDependencyError
 from .proposals import PatchValidationError, ProposalStore, apply_proposal
 from .service import get_service
 
@@ -72,7 +73,7 @@ def run(argv: list[str] | None = None) -> int:
             )
             _print(asdict(result))
             return 0
-    except PatchValidationError as exc:
+    except (PatchValidationError, RagDependencyError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     return 1

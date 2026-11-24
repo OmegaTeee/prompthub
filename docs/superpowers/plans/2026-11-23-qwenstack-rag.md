@@ -51,4 +51,3 @@
 - [ ] Register the on-demand MCP server and dedicated non-enhancing API identity with Keychain injection.
 - [ ] Add RAG dependency deployment handling, CI coverage, ADR, changelog, and current guide updates.
 - [ ] Run RAG tests, PromptHub's full suite, config validation, shell syntax checks, and an opt-in local-model smoke test.
-

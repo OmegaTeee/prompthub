@@ -18,4 +18,3 @@ The implementation adapts the QwenStack-RAG architecture rather than copying its
 CUDA/Ollama/Wikipedia demo source. Defaults are Qwen3-Embedding-0.6B,
 Qwen3-Reranker-0.6B, and `ornith-1.5-9b` with the approved 8,192-token LM Studio
 configuration.
-

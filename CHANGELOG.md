@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 ## [Unreleased]
 
 ### Added
+- **On-demand QwenStack-RAG subsystem**: Added a top-level `rag/` package with incremental repository indexing, Qwen3 embeddings and reranking, grounded Ornith answers, review-only patch proposals, digest-gated CLI application restricted to `rag/**`, strict MCP tools, isolated deployment dependencies, and a dedicated non-enhancing PromptHub identity.
 - **`response_format` passthrough on `/v1/chat/completions`**: structured-output requests (`json_schema`, `json_object`) are forwarded to the LLM server on both the streaming and non-streaming paths, a non-object value is rejected with 422, and the server decides which types it supports (LM Studio accepts only `json_schema`; llama.cpp-based servers such as Unsloth Studio also accept `json_object`).
 - **LM Studio model loader** `app/scripts/lms-start.sh` and LaunchAgent `com.prompthub.lms.plist`: at login, start LM Studio's server and load the router's model under the `qwen3.5-4b-distill` identifier the configs use, doing nothing if it is already loaded.
 - **Deploy script** `app/scripts/prompthub-update.zsh`: fast-forwards the deployed checkout, reinstalls only changed deps, restarts the LaunchAgent, and health-checks it. It refuses when an update would overwrite local edits or delete files that client configs symlink to, and supports `--dry-run`, `--stash`, and `--rollback` (via `~/.prompthub/deploy-history.log`).
