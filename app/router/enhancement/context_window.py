@@ -36,6 +36,8 @@ logger = logging.getLogger(__name__)
 # Source: model metadata (context_length from model manifest)
 # ---------------------------------------------------------------------------
 MODEL_CONTEXT_TOKENS: dict[str, int] = {
+    # Shared enhancement/orchestrator alias loaded by app/scripts/lms-start.sh.
+    "qwen3.5-4b-distill": 8_192,
     "qwen3-4b-instruct-2507": 262_144,
     "qwen3-4b-thinking-2507": 262_144,
     "qwen3-8b": 40_960,

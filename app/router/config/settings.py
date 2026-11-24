@@ -46,9 +46,9 @@ class Settings(BaseSettings):
     # LM Studio. Older OLLAMA_* aliases were retired on 2026-06-01.
     llm_host: str = "localhost"
     llm_port: int = 1234
-    llm_model: str = "qwen3-4b-instruct-2507"
+    llm_model: str = "qwen3.5-4b-distill"
     llm_timeout: int = 120
-    llm_orchestrator_model: str = "qwen3-4b-thinking-2507"
+    llm_orchestrator_model: str = "qwen3.5-4b-distill"
     llm_api_key: str | None = Field(
         default=None,
         # LM_API_TOKEN is LM Studio's official env-var name (not legacy);

@@ -42,6 +42,7 @@ DEPLOY_ABS="${DEPLOY_DIR:a}"
 CHECKOUT_PREFIXES=("$DEPLOY_ABS/" "$HOME/prompthub/")
 # Files whose change between two commits means deps must be reinstalled.
 PY_DEPS_FILE='app/requirements.txt'
+RAG_DEPS_FILE='rag/pyproject.toml'
 NPM_DEPS_RE='^mcps/package(-lock)?\.json$'
 
 DRY_RUN=0 ASSUME_YES=0 RESTART=1 STASH=0 IGNORE_LINKS=0 ROLLBACK=0
@@ -74,6 +75,7 @@ log_history() { mkdir -p "${HISTORY:h}"; print -r -- "$(now) $*" >> "$HISTORY"; 
 # Predicates over a file listing changed paths, one per line ($1 = that file).
 # py matches the whole line literally; npm matches NPM_DEPS_RE.
 py_deps_changed()  { grep -qxF "$PY_DEPS_FILE" "$1"; }
+rag_deps_changed() { grep -qxF "$RAG_DEPS_FILE" "$1"; }
 npm_deps_changed() { grep -qE "$NPM_DEPS_RE" "$1"; }
 
 TMP="$(mktemp -d)"
@@ -95,6 +97,14 @@ sync_deps() {
     [[ -x "$DEPLOY_DIR/app/.venv/bin/pip" ]] || die "No venv at $DEPLOY_DIR/app/.venv"
     say "requirements.txt changed: installing Python deps..."
     "$DEPLOY_DIR/app/.venv/bin/pip" install -q -r "$DEPLOY_DIR/app/requirements.txt"
+  fi
+  if rag_deps_changed "$changed"; then
+    if [[ ! -x "$DEPLOY_DIR/rag/.venv/bin/pip" ]]; then
+      say "rag/pyproject.toml changed: creating isolated RAG venv..."
+      python3 -m venv "$DEPLOY_DIR/rag/.venv"
+    fi
+    say "rag/pyproject.toml changed: installing RAG dependencies..."
+    "$DEPLOY_DIR/rag/.venv/bin/pip" install -q -e "$DEPLOY_DIR/rag"
   fi
   if npm_deps_changed "$changed"; then
     say "mcps/package*.json changed: running npm ci..."

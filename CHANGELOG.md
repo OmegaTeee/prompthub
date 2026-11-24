@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 ## [Unreleased]
 
 ### Added
+- **On-demand QwenStack-RAG subsystem**: Added a top-level `rag/` package with incremental repository indexing, Qwen3 embeddings and reranking, grounded Ornith answers, review-only patch proposals, digest-gated CLI application restricted to `rag/**`, strict MCP tools, isolated deployment dependencies, and a dedicated non-enhancing PromptHub identity.
 - **`response_format` passthrough on `/v1/chat/completions`**: structured-output requests (`json_schema`, `json_object`) are forwarded to the LLM server on both the streaming and non-streaming paths, a non-object value is rejected with 422, and the server decides which types it supports (LM Studio accepts only `json_schema`; llama.cpp-based servers such as Unsloth Studio also accept `json_object`).
 - **LM Studio model loader** `app/scripts/lms-start.sh` and LaunchAgent `com.prompthub.lms.plist`: at login, start LM Studio's server and load the router's model under the `qwen3.5-4b-distill` identifier the configs use, doing nothing if it is already loaded.
 - **Deploy script** `app/scripts/prompthub-update.zsh`: fast-forwards the deployed checkout, reinstalls only changed deps, restarts the LaunchAgent, and health-checks it. It refuses when an update would overwrite local edits or delete files that client configs symlink to, and supports `--dry-run`, `--stash`, and `--rollback` (via `~/.prompthub/deploy-history.log`).
@@ -22,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **Model downloader script** (PR #34): Added `scripts/models/download-qwen-distilled.sh` and `scripts/models/qwen-distilled.env.example` for reproducibly fetching the coder-first distilled GGUF set (`Qwopus3.5-4B-v3-GGUF`, `Qwopus3.5-9B-Coder-GGUF`, `Qwen3.5-27B-Claude-4.6-Opus-Reasoning-Distilled-v2-GGUF`) via `huggingface-cli download`. Profile names (`daemon`, `coder`, `claude_feel`) match the `model_profiles` block in `enhancement-rules.json`. All repos and glob patterns are env-var-driven; the `.env.example` is the single swap point for deployment-time changes. Auth prefers `PH_HF_TOKEN`, falls back to `HF_TOKEN` then `HUGGINGFACE_API_KEY`. `--dry-run` prints the exact `huggingface-cli` invocations without running them and never echoes tokens. ShellCheck-clean.
 
 ### Changed
+- **Shared local router model**: `LLM_MODEL` and `LLM_ORCHESTRATOR_MODEL` now
+  default to the locally loaded `qwen3.5-4b-distill` alias, eliminating the
+  stale dependency on `qwen3-4b-thinking-2507` for orchestration.
 - **Single project MCP file**: VS Code now reads the root `.mcp.json`, which gains the `serena`, `headroom`, and `fetch_mcp` entries; `.vscode/mcp.json` is removed, and Claude Code still loads only the bridge.
 - **Enhancement models moved to Phi-4 mini**: `enhancement-rules.json` now defaults to `phi-4-mini-instruct` (default rule, `daemon` and `instruct` profiles) with `phi-4-mini-reasoning` for the `coder` profile, both prepended to `fallback_chain`; `claude-code` adds `memory` to its tier-1 servers and the disabled `cursor` client is removed.
 - **Dependency bumps (Dependabot #71–#89, batched)**: `@upstash/context7-mcp` 4.1.0, `chrome-devtools-mcp` 1.9.0, `@modelcontextprotocol/server-memory` and `server-sequential-thinking` 2026.8.31, `@types/node` ^26.5.1; minimums raised for `httpx` ≥0.28.1, `jinja2` ≥3.1.6, `pydantic` ≥2.13.4, `keyring` ≥25.7.0, and build-time `setuptools` ≥84.0.0.

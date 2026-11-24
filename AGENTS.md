@@ -34,6 +34,7 @@ app/                    Python project (run all Python commands from here)
 ├── scripts/            prompthub-update.zsh, diagnose.sh, manage-keys.py, prompthub-start/kill.zsh, test.sh
 └── pyproject.toml      pytest/ruff/mypy config; deps in requirements.txt
 mcps/                   Node stdio bridge (prompthub-bridge.js) + npm-installed MCP servers
+rag/                    On-demand Qwen retrieval + Ornith maintenance MCP/CLI package
 docs/                   glossary, architecture/ (ADRs), api/ (openapi.yaml), modules/, features/,
                         guides/ (3 user references), agent-guides/, wiki/, notes/
 ```
