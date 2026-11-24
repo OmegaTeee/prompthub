@@ -31,6 +31,9 @@ to `rag/**`, and must be reviewed before running the digest-gated
 target cleanliness, symlinks, path traversal, binary patches, and
 `git apply --check`; it never commits.
 
+See the [RAG model stack reference](../models/rag.md) for model roles, MCP tools,
+runtime configuration, and the proposal review workflow.
+
 ## Prompt enhancement
 
 A local LLM rewrites a prompt to be clearer and more specific before it reaches the chat model or an MCP server. The rewriter sees only the latest user prompt, not history or tool results. On any failure the original prompt passes through unchanged.
@@ -88,7 +91,7 @@ Rules live in `app/configs/enhancement-rules.json`, which is the source of truth
 ```json
 "claude-code": {
   "enabled": true,
-  "model": "qwen3-4b-instruct-2507",
+  "model": "qwen3.5-4b-distill",
   "model_profile": "coder",
   "system_prompt": "...",
   "temperature": 0.2,
@@ -107,7 +110,10 @@ A top-level `model_profiles` map defines named bundles (`daemon`, `coder`, `inst
 curl http://localhost:9090/clients/claude-code/model-profile   # {model_profile, resolved_model, source}
 ```
 
-Use an instruct model for rewriting. The thinking model (`LLM_ORCHESTRATOR_MODEL`) is for [`/llm/orchestrate`](#orchestrator) only; thinking models emit reasoning tokens and need a larger `max_tokens`. Very small models (sub-1B) tend to echo or truncate input.
+Use a compact instruction-tuned or distilled model for rewriting. The
+orchestrator can share the locally loaded `qwen3.5-4b-distill` alias; its output
+budget remains separate from enhancement. Very small models (sub-1B) tend to
+echo or truncate input.
 
 ### System prompt phrasing
 
@@ -145,7 +151,10 @@ Run a short set of real prompts through the curl above after each rule change; r
 
 ## Orchestrator
 
-A thinking model (`LLM_ORCHESTRATOR_MODEL`, default `qwen3-4b-thinking-2507`) classifies the prompt's intent, suggests tools, and annotates the prompt before enhancement. It is also callable on its own, which is useful for debugging routing:
+A reasoning-capable model (`LLM_ORCHESTRATOR_MODEL`, default
+`qwen3.5-4b-distill`) classifies the prompt's intent, suggests tools, and
+annotates the prompt before enhancement. It is also callable on its own, which
+is useful for debugging routing:
 
 ```bash
 curl -s -X POST http://localhost:9090/llm/orchestrate \
@@ -202,7 +211,7 @@ Search is scoped to the caller's client ID, taken from the `X-Client-ID` header 
 curl -s http://localhost:9090/v1/chat/completions \
   -H "Authorization: Bearer sk-prompthub-<client>-001" \
   -H "Content-Type: application/json" \
-  -d '{"model": "qwen3-4b-instruct-2507", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "qwen3.5-4b-distill", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 - Token management is in [getting-started.md](getting-started.md#api-tokens). The key's `client_name` selects rules; `enhance: true` enhances the last user message before it is sent to the model.

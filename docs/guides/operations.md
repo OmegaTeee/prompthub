@@ -136,14 +136,17 @@ Which model is used where is configured, not hardcoded. Read these instead of th
 | Enhancement default (code-level safety net) | `LLM_MODEL` in `app/.env`, default in `app/router/config/settings.py` |
 | Named bundles: `daemon`, `coder`, `instruct` | `model_profiles` in `app/configs/enhancement-rules.json` |
 | Per-client choice | `model_profile` or `model` on the client's rule |
-| Orchestrator | `LLM_ORCHESTRATOR_MODEL` (a thinking model) |
+| Orchestrator | `LLM_ORCHESTRATOR_MODEL` (a reasoning-capable model) |
 
-Current profile mapping: `daemon` uses a 4B instruct model, `coder` a 9B coder model (used by `vscode`, `claude-code`, `codex`), `instruct` an 8B instruct model. Rationale: [ADR-008](../architecture/ADR-008-task-specific-models.md).
+Current profile mapping: `daemon` and `instruct` use
+`phi-4-mini-instruct`; `coder` uses `phi-4-mini-reasoning`. Client-level
+`model` values can override those profiles. Rationale:
+[ADR-008](../architecture/ADR-008-task-specific-models.md).
 
 Guidance for choosing models:
 
 - **Rewriter**: small instruct model (about 4B). Fast, deterministic at low temperature, no reasoning tokens. Models under 1B often echo or truncate input.
-- **Orchestrator**: a thinking model of similar size; it classifies, so latency matters more than depth.
+- **Orchestrator**: a reasoning-capable model of similar size; it classifies, so latency matters more than depth. The default shares `qwen3.5-4b-distill` with the code-level enhancement fallback.
 - **Coder profile**: use a larger coder model only for clients where rewrite quality on code prompts matters and you have the memory for it.
 - **Memory**: on a 16 GB machine keep enhancement and orchestrator models at about 4B and load one at a time; 32 GB or more can hold a 9B coder plus the 4B models.
 - Keep one LM Studio server for everything; models load on first request, so the first call after a cold start is slow. Keep models loaded with LM Studio's keep-alive setting (the router assumes about 5 minutes).
@@ -164,6 +167,9 @@ After changing models, run `curl http://localhost:9090/clients/<name>/model-prof
 ## Advanced configuration
 
 ### QwenStack-RAG
+
+For the complete model architecture, configuration variables, tool behavior,
+and safety boundaries, see the [RAG model stack reference](../models/rag.md).
 
 Install the isolated environment and register its local PromptHub token:
 
