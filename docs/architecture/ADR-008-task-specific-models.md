@@ -1,7 +1,7 @@
 # ADR-008: Task-Specific Models & Orchestrator Agent
 
 ## Status
-Accepted (updated 2026-06-01)
+Accepted (updated 2026-11-23)
 
 > NOTE: ADR-008 is the canonical source for current model assignments. The
 > rewrite verification pass flagged model tokens across the docs — ADR-008
@@ -9,14 +9,27 @@ Accepted (updated 2026-06-01)
 > avoid accidental drift.
 
 Canonical mapping (editor quick-reference):
-- Enhancement (default for clients without `model_profile`) → `Qwopus3.5-4B-v3-GGUF` (distilled-Opus 4B)
-- Orchestrator (thinking) → `qwen3-4b-thinking-2507`
-- Fallback (`model_profile: "instruct"`) → `qwen3-4b-instruct-2507`
-- Per-client opt-in models → resolved via `model_profile` (see *Update 2026-06-01* below)
+- Enhancement default and named profiles → `app/configs/enhancement-rules.json`
+- Code-level enhancement fallback → `qwen3.5-4b-distill`
+- Orchestrator → `qwen3.5-4b-distill`
+- Per-client models → resolved from `model_profile` and `model` in the rules file
 
 When editing other documents, prefer adding parenthetical mappings such as
 `llama3.2 (now qwen3-4b-instruct-2507)` instead of wholesale replacement to
 preserve historical context.
+
+## Update 2026-11-23 — Shared Qwen3.5 Distill Runtime Alias
+
+The router's code-level enhancement fallback and orchestrator now share the
+`qwen3.5-4b-distill` LM Studio alias. This matches `app/.env.example`, the
+per-client local overrides, and `app/scripts/lms-start.sh`, which loads the
+cached Qwen3.5 distill model with an 8,192-token deployed context.
+
+Enhancement rules remain independently configurable. The default rule and
+named profiles in `enhancement-rules.json` currently select Phi-4 mini models;
+client rules may select `qwen3.5-4b-distill` directly. Sharing the router
+fallback and orchestrator alias removes the stale requirement to keep
+`qwen3-4b-thinking-2507` available.
 
 ## Update 2026-06-01 — Distilled Daemon + Instruct Fallback
 

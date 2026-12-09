@@ -368,7 +368,7 @@
       "cloud_equivalent": "mistralai/mistral-small-3.1-24b-instruct",
       "note": "Default enhancement model — cloud upgrade is Llama 3.3 70B, equivalent is Mistral Small 24B (both free tier)"
     },
-    "qwen3-4b-thinking-2507": {
+    "qwen3.5-4b-distill": {
       "category": "reasoning",
       "cloud_upgrade": "deepseek/deepseek-r1-0528",
       "cloud_equivalent": "deepseek/deepseek-r1-distill-qwen-14b",
