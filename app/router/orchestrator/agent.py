@@ -35,15 +35,15 @@ from router.resilience import CircuitBreaker, CircuitBreakerConfig, CircuitBreak
 logger = logging.getLogger(__name__)
 
 # ── Model config ──────────────────────────────────────────────────────────────
-DEFAULT_MODEL = "qwen3.5-4b-distill"
-TIMEOUT_SECONDS = 2.5          # Hard ceiling — must not block enhancement
-MAX_TOKENS = 300               # Keep responses tight; we only need JSON
-TEMPERATURE = 0.1              # Low randomness for reliable structured output
+DEFAULT_MODEL = "lfm2"
+TIMEOUT_SECONDS = 2.5  # Hard ceiling — must not block enhancement
+MAX_TOKENS = 300  # Keep responses tight; we only need JSON
+TEMPERATURE = 0.1  # Low randomness for reliable structured output
 
 # ── Token budget for context injection ───────────────────────────────────────
-CHARS_PER_TOKEN = 4            # ~4 chars per token heuristic (no tokenizer needed)
-CONTEXT_TOKEN_BUDGET = 800     # Max tokens of session context to prepend
-HEALTH_PROBE_COOLDOWN = 10.0   # Seconds between health re-probes when unhealthy
+CHARS_PER_TOKEN = 4  # ~4 chars per token heuristic (no tokenizer needed)
+CONTEXT_TOKEN_BUDGET = 800  # Max tokens of session context to prepend
+HEALTH_PROBE_COOLDOWN = 10.0  # Seconds between health re-probes when unhealthy
 
 
 # The memory-routing block at the bottom of SYSTEM_PROMPT is here because the
@@ -143,7 +143,7 @@ class OrchestratorAgent:
         # In-process LRU cache (prompt hash → result)
         self._cache: OrderedDict[str, OrchestratorResult] = OrderedDict()
         self._cache_max = 256
-        self._healthy: bool | None = None   # None = not yet checked
+        self._healthy: bool | None = None  # None = not yet checked
         self._last_probe_time: float = 0.0  # Monotonic time of last health probe
 
     async def initialize(self) -> None:
@@ -159,11 +159,12 @@ class OrchestratorAgent:
                 )
                 self._healthy = False
         else:
-            logger.warning("LLM server unavailable — orchestrator disabled until server starts.")
+            logger.warning(
+                "LLM server unavailable — orchestrator disabled until server starts."
+            )
 
     async def close(self) -> None:
         await self._client.close()
-
 
     async def process(
         self,
@@ -210,7 +211,9 @@ class OrchestratorAgent:
                 timeout=TIMEOUT_SECONDS,
             )
         except TimeoutError:
-            logger.warning(f"Orchestrator timed out after {TIMEOUT_SECONDS}s — passing through")
+            logger.warning(
+                f"Orchestrator timed out after {TIMEOUT_SECONDS}s — passing through"
+            )
             return OrchestratorResult.pass_through(prompt, "timeout")
         except CircuitBreakerError:
             logger.warning("Orchestrator circuit breaker open — passing through")
@@ -245,7 +248,9 @@ class OrchestratorAgent:
         parts.append(f"[PROMPT]\n{prompt}\n[/PROMPT]")
         return "\n".join(parts)
 
-    async def _call_model(self, user_msg: str, original_prompt: str) -> OrchestratorResult:
+    async def _call_model(
+        self, user_msg: str, original_prompt: str
+    ) -> OrchestratorResult:
         """Call thinking model via circuit breaker and parse JSON response."""
         try:
             self._breaker.check()
@@ -284,7 +289,9 @@ class OrchestratorAgent:
         if not isinstance(model_tools, list):
             model_tools = []
         intent_tools: list[str] = INTENT_SERVER_MAP.get(intent, [])
-        merged_tools = list(dict.fromkeys(model_tools + intent_tools))  # dedup, preserve order
+        merged_tools = list(
+            dict.fromkeys(model_tools + intent_tools)
+        )  # dedup, preserve order
 
         annotated = data.get("annotated_prompt", original_prompt) or original_prompt
 
