@@ -192,7 +192,7 @@ Qwen models through the Hugging Face cache. Models may be prefetched with
 GPU offload. `rag_search` and `rag_sync` do not load Ornith.
 
 ```bash
-rag/.venv/bin/ragctl status -->
+rag/.venv/bin/ragctl status
 rag/.venv/bin/ragctl sync
 rag/.venv/bin/ragctl models ensure
 rag/.venv/bin/ragctl proposal show <id>

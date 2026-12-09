@@ -190,9 +190,7 @@ class LLMClient:
             data = response.json()
             return data.get("data", [])
         except httpx.ConnectError as e:
-            raise LLMConnectionError(
-                f"Cannot connect to LLM server: {e}"
-            ) from e
+            raise LLMConnectionError(f"Cannot connect to LLM server: {e}") from e
         except httpx.RequestError as e:
             raise LLMError(f"Request failed: {e}") from e
 
@@ -208,9 +206,23 @@ class LLMClient:
         """
         try:
             models = await self.list_models()
-            model_ids = [m.get("id", "") for m in models]
-            return model in model_ids
         except LLMError:
+            return False
+        if any(
+            m.get("id") == model or model in (m.get("aliases") or []) for m in models
+        ):
+            return True
+        # Native router lists can carry aliases even when /v1/models does not.
+        try:
+            native = self.config.base_url.removesuffix("/v1") + "/models"
+            client = await self._get_client()
+            response = await client.get(native)
+            response.raise_for_status()
+            return any(
+                m.get("id") == model or model in (m.get("aliases") or [])
+                for m in response.json().get("data", [])
+            )
+        except (httpx.RequestError, ValueError):
             return False
 
     async def chat_completion(
@@ -313,9 +325,7 @@ class LLMClient:
                 )
 
             except httpx.ConnectError as e:
-                last_error = LLMConnectionError(
-                    f"Cannot connect to LLM server: {e}"
-                )
+                last_error = LLMConnectionError(f"Cannot connect to LLM server: {e}")
                 logger.warning(f"LLM server connection failed (attempt {attempt + 1})")
 
             except (LLMModelError, LLMUpstreamError):

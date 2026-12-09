@@ -15,8 +15,8 @@
 set -euo pipefail
 
 LMS="${LMS_BIN:-$HOME/.lmstudio/bin/lms}"
-MODEL_KEY="${LMS_MODEL_KEY:-qwen3.5-4b-emperoai-qwen3.8-distill-heretic-abliterated}"
-IDENTIFIER="${LMS_IDENTIFIER:-qwen3.5-4b-distill}"
+MODEL_KEY="${LMS_MODEL_KEY:-qwen3.5-4b-mtp}"
+IDENTIFIER="${LMS_IDENTIFIER:-qwen3.5-4b-mtp}"
 CONTEXT_LENGTH="${LMS_CONTEXT_LENGTH:-6144}"
 PARALLEL="${LMS_PARALLEL:-2}"
 GPU="${LMS_GPU:-0.5}"
