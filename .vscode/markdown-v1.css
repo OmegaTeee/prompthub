@@ -1,14 +1,14 @@
 :root {
   /*--- Font families */
-  --font-mono: LigaSFMonoNerdFont-Regular, 'Liga SFMono Nerd Font', SFMono-Regular, 'SF Mono', ui-monospace, monospace;
-  --font-sans: SFProText-Medium, 'SF Pro Text', -apple-system, BlinkMacSystemFont, ui-sans-serif, sans-serif;
-  --font-dm-mono: 'Liga DM Mono', 'LigaDMMono-Regular', 'DM Mono';
-  --font-dm-sans: 'DM Sans 9pt', 'DMSans-9ptRegular', 'DM Sans', 'DMSans-Regular';
-  --font-instrument: 'InstrumentSans-Regular', 'Instrument Sans';
-  --font-lilex: 'Lilex Nerd Font Propo', 'LilexNFP-Regular', 'Lilex Nerd Font Mono', 'LilexNFM-Regular', 'Lilex', 'Lilex-Regular';
-  --font-title: 'Burbank Text', 'BurbankText-Bold', var(--font-instrument), var(--font-sans);
-  --font-google-sans: 'Google Sans 17pt', 'GoogleSans17pt-Regular', 'Google Sans', 'GoogleSans-Regular';
-  --font-google-mono: 'Google Sans Code', 'GoogleSansCode-Regular';
+  --font-mono: "SF Mono Ligatures", SFMonoLigatures-Regular, ui-monospace, monospace;
+  --font-sans: "SF Pro Text", SFProText-Regular, system-ui, -apple-system, sans-serif;
+  --font-dm-mono: "Liga DM Mono", "LigaDMMono-Regular", "DM Mono";
+  --font-dm-sans: "DM Sans 9pt", "DMSans-9ptRegular", "DM Sans", "DMSans-Regular";
+  --font-instrument: "InstrumentSans-Regular", "Instrument Sans";
+  --font-lilex: "Lilex Nerd Font Propo", "LilexNFP-Regular", "Lilex Nerd Font Mono", "LilexNFM-Regular", "Lilex", "Lilex-Regular";
+  --font-title: "Burbank Text", "BurbankText-Bold", var(--font-instrument), var(--font-sans);
+  --font-google-sans: "Google Sans 17pt", "GoogleSans17pt-Regular", "Google Sans", "GoogleSans-Regular";
+  --font-google-mono: "Google Sans Code", "GoogleSansCode-Regular";
   --font-family-sans: var(--font-google-sans), var(--font-dm-sans), var(--font-sans);
   --font-family-mono: var(--font-google-mono), var(--font-dm-mono), var(--font-mono);
 
@@ -26,22 +26,22 @@
   --text-regular: 400;
 
   /*--- Font features */
-  --ff-sans: 'calt' 0, 'case' 0, 'dlig' 0, 'kern' 1, 'liga' 1, 'lnum' 0, 'onum' 0, 'tnum' 0, 'zero' 0, 'locl' 0, 'frac' 0, 'c2sc' 0, 'hist' 0, 'hlig' 0, 'ordn' 0, 'smcp' 0, 'subs' 0, 'sups' 0, 'swsh' 0;
-  --ff-mono: 'calt' 1, 'case' 1, 'dlig' 1, 'kern' 1, 'liga' 1, 'lnum' 1, 'onum' 0, 'tnum' 1, 'zero' 1;
+  --ff-sans: "calt" 0, "case" 0, "dlig" 0, "kern" 1, "liga" 1, "lnum" 0, "onum" 0, "tnum" 0, "zero" 0, "locl" 0, "frac" 0, "c2sc" 0, "hist" 0, "hlig" 0, "ordn" 0, "smcp" 0, "subs" 0, "sups" 0, "swsh" 0;
+  --ff-mono: "calt" 1, "case" 1, "dlig" 1, "kern" 1, "liga" 1, "lnum" 1, "onum" 0, "tnum" 1, "zero" 1;
 
   /*--- Font features (characters) */
-  --ss-dm-sans: 'aalt' 0, 'ss01' 0, 'ss02' 0, 'ss03' 1, 'ss04' 0, 'ss05' 0, 'ss06' 0, 'ss07' 0, 'ss08' 0;
-  --ss-dm-mono: 'aalt' 0, 'ss01' 1, 'ss02' 0, 'ss03' 1, 'ss04' 1, 'ss05' 0, 'ss06' 1, 'ss07' 1, 'ss08' 0;
-  --ss-instrument-alt: 'ss01' 1, 'ss02' 1, 'ss03' 0, 'ss04' 0, 'ss05' 0, 'ss06' 0, 'ss07' 1, 'ss08' 1, 'ss09' 0, 'ss10' 1, 'ss11' 0, 'ss12' 1;
-  --ss-instrument: 'ss01' 1, 'ss02' 0, 'ss03' 1, 'ss04' 1, 'ss05' 1, 'ss06' 1, 'ss07' 0, 'ss08' 0, 'ss09' 1, 'ss10' 0, 'ss11' 0, 'ss12' 1;
-  --ss-jetbrains: 'ss01' 1, 'ss02' 1, 'ss03' 1, 'ss04' 1, 'ss20' 0, 'cv07' 0;
-  --ss-lilex: 'ss02' 1, 'ss04' 1, 'cv03' 1, 'cv05' 1, 'cv06' 1, 'cv10' 1;
-  --font-variation-heading: 'wdth' var(--font-narrow), 'wght' var(--text-semibold);
-  --font-variation-bolder: 'wdth' var(--font-condensed), 'wght' var(--text-bolder);
-  --font-variation-bold: 'wdth' var(--font-compact), 'wght' var(--text-bold);
-  --font-variation-regular: 'wdth' var(--font-normal), 'wght' var(--text-regular);
-  --font-variation-semibold: 'wdth' var(--font-normal), 'wght' var(--text-semibold);
-  --font-variation-medium: 'wdth' var(--font-normal), 'wght' var(--text-medium);
+  --ss-dm-sans: "aalt" 0, "ss01" 0, "ss02" 0, "ss03" 1, "ss04" 0, "ss05" 0, "ss06" 0, "ss07" 0, "ss08" 0;
+  --ss-dm-mono: "aalt" 0, "ss01" 1, "ss02" 0, "ss03" 1, "ss04" 1, "ss05" 0, "ss06" 1, "ss07" 1, "ss08" 0;
+  --ss-instrument-alt: "ss01" 1, "ss02" 1, "ss03" 0, "ss04" 0, "ss05" 0, "ss06" 0, "ss07" 1, "ss08" 1, "ss09" 0, "ss10" 1, "ss11" 0, "ss12" 1;
+  --ss-instrument: "ss01" 1, "ss02" 0, "ss03" 1, "ss04" 1, "ss05" 1, "ss06" 1, "ss07" 0, "ss08" 0, "ss09" 1, "ss10" 0, "ss11" 0, "ss12" 1;
+  --ss-jetbrains: "ss01" 1, "ss02" 1, "ss03" 1, "ss04" 1, "ss20" 0, "cv07" 0;
+  --ss-lilex: "ss02" 1, "ss04" 1, "cv03" 1, "cv05" 1, "cv06" 1, "cv10" 1;
+  --font-variation-heading: "wdth" var(--font-narrow), "wght" var(--text-semibold);
+  --font-variation-bolder: "wdth" var(--font-condensed), "wght" var(--text-bolder);
+  --font-variation-bold: "wdth" var(--font-compact), "wght" var(--text-bold);
+  --font-variation-regular: "wdth" var(--font-normal), "wght" var(--text-regular);
+  --font-variation-semibold: "wdth" var(--font-normal), "wght" var(--text-semibold);
+  --font-variation-medium: "wdth" var(--font-normal), "wght" var(--text-medium);
 
   /*--- Font features' settings */
   --font-features-sans: var(--ff-sans), var(--ss-dm-sans);
@@ -135,16 +135,22 @@ html {
   --text-alias: var(--alias), 0 0 var(--px0-5) currentColor;
   --text-alias-strong: var(--alias), 0 0 var(--px1) var(--outline-50);
   --text-stroke:
-    var(--px-1-5) var(--px-1) var(--outline-50), var(--px-1-5) var(--px1) var(--outline-50), var(--px1-5) var(--px-1) var(--outline-50), var(--px1-5) var(--px1) var(--outline-50), var(--px-1) var(--px-1-5) var(--outline-50), var(--px1) var(--px-1-5) var(--outline-50), var(--px-1) var(--px1-5) var(--outline-50), var(--px1) var(--px1-5) var(--outline-50), /* 0.5 - 1.5 */ var(--px-1-5) var(--px-0-5) var(--outline-50), var(--px1-5) var(--px-0-5) var(--outline-50), var(--px-1-5) var(--px0-5) var(--outline-50), var(--px1-5) var(--px0-5) var(--outline-50), var(--px-0-5) var(--px-1-5) var(--outline-50), var(--px-0-5) var(--px1-5) var(--outline-50), var(--px0-5) var(--px-1-5) var(--outline-50), var(--px0-5) var(--px1-5) var(--outline-50), var(--px-1-5) var(--px-1-5) var(--outline-50), var(--px1-5) var(--px-1-5) var(--outline-50), var(--px-1-5) var(--px1-5) var(--outline-50), var(--px1-5) var(--px1-5) var(--outline-50), var(--px-1-5) 0 var(--outline-50), var(--px1-5) 0 var(--outline-50),
-    var(--px-1-5) 0 var(--outline-50), var(--px1-5) 0 var(--outline-50), 0 var(--px-1-5) var(--outline-50), 0 var(--px1-5) var(--outline-50), 0 var(--px-1-5) var(--outline-50), 0 var(--px1-5) var(--outline-50), 0 0 var(--px1-5) black;
+    var(--px-1-5) var(--px-1) var(--outline-50), var(--px-1-5) var(--px1) var(--outline-50), var(--px1-5) var(--px-1) var(--outline-50), var(--px1-5) var(--px1) var(--outline-50), var(--px-1) var(--px-1-5) var(--outline-50),
+    var(--px1) var(--px-1-5) var(--outline-50), var(--px-1) var(--px1-5) var(--outline-50), var(--px1) var(--px1-5) var(--outline-50), /* 0.5 - 1.5 */ var(--px-1-5) var(--px-0-5) var(--outline-50), var(--px1-5) var(--px-0-5) var(--outline-50),
+    var(--px-1-5) var(--px0-5) var(--outline-50), var(--px1-5) var(--px0-5) var(--outline-50), var(--px-0-5) var(--px-1-5) var(--outline-50), var(--px-0-5) var(--px1-5) var(--outline-50), var(--px0-5) var(--px-1-5) var(--outline-50),
+    var(--px0-5) var(--px1-5) var(--outline-50), var(--px-1-5) var(--px-1-5) var(--outline-50), var(--px1-5) var(--px-1-5) var(--outline-50), var(--px-1-5) var(--px1-5) var(--outline-50), var(--px1-5) var(--px1-5) var(--outline-50),
+    var(--px-1-5) 0 var(--outline-50), var(--px1-5) 0 var(--outline-50), var(--px-1-5) 0 var(--outline-50), var(--px1-5) 0 var(--outline-50), 0 var(--px-1-5) var(--outline-50), 0 var(--px1-5) var(--outline-50), 0 var(--px-1-5) var(--outline-50),
+    0 var(--px1-5) var(--outline-50), 0 0 var(--px1-5) black;
   --scanlines: repeating-linear-gradient(in srgb-linear to bottom, var(--blue-200) 0, var(--blue-200) var(--px2), var(--blue-100) var(--px2), var(--blue-100) var(--px4));
   --thead-fill: linear-gradient(in srgb-linear to bottom, hsl(calc(var(--royalblue) - 32), 24%, 32%) 32%, hsl(calc(var(--royalblue) - 24), 24%, 32%) 101%, hsl(calc(var(--royalblue) - 00), 24%, 32%) calc(101% + var(--px3)));
-  --thead-gradient: linear-gradient(in srgb-linear 090deg, hsla(calc(var(--skyblue) - 15), 40%, 48%, 0.3), transparent 50%), linear-gradient(in srgb-linear 135deg, hsla(calc(var(--skyblue) - 00), 48%, 40%, 0.3), transparent 75%), linear-gradient(in srgb-linear 180deg, hsla(calc(var(--skyblue) + 15), 40%, 48%, 0.3), transparent 100%), linear-gradient(in srgb-linear 270deg, hsla(calc(var(--skyblue) + 30), 40%, 48%, 0.3), transparent 75%);
+  --thead-gradient:
+    linear-gradient(in srgb-linear 090deg, hsla(calc(var(--skyblue) - 15), 40%, 48%, 0.3), transparent 50%), linear-gradient(in srgb-linear 135deg, hsla(calc(var(--skyblue) - 00), 48%, 40%, 0.3), transparent 75%),
+    linear-gradient(in srgb-linear 180deg, hsla(calc(var(--skyblue) + 15), 40%, 48%, 0.3), transparent 100%), linear-gradient(in srgb-linear 270deg, hsla(calc(var(--skyblue) + 30), 40%, 48%, 0.3), transparent 75%);
   --rainbow: linear-gradient(in srgb-linear 90deg, hsl(var(--skyblue), 56%, 40%), 12%, hsl(var(--indigo), 48%, 48%), 24%, hsl(var(--rose), 40%, 56%), 48%, hsl(var(--amber), 48%, 48%), 72%, hsl(var(--green), 56%, 40%), 100%);
   --gradient: linear-gradient(in srgb-linear to bottom right, hsla(calc(var(--purple) * 0.96), 32%, 24%, 1) 24%, hsla(calc(var(--purple) * 1.12), 32%, 24%, 1) 48%, hsla(calc(var(--purple) * 1.28), 32%, 24%, 1) 72%);
-  --svg-hrule: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiI+PHBhdGggZmlsbD0iaHNsKDIyOCwgMTYlLCAxMiUpIiBzdHJva2U9ImhzbCgyMTUsIDE2JSwgMjYlKSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBkPSJNMCAxMy41YzMgMCAzLTEyIDYtMTJzMyAxMiA2IDEyIi8+PC9zdmc+');
-  --svg-thead: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiI+PHBhdGggZmlsbD0iaHNsKDIyOCwgMTYlLCAyMiUpIiBzdHJva2U9ImhzbCgyNTUsIDE2JSwgMTYlKSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBkPSJNMCAxMy41YzMgMCAzLTEyIDYtMTJzMyAxMiA2IDEyIiBzdHlsZT0ibWl4LWJsZW5kLW1vZGU6b3ZlcmxheSIvPjwvc3ZnPg==');
-  --svg-noise: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZmlsdGVyIGlkPSJwcmVmaXhfX2EiPjxmZVR1cmJ1bGVuY2UgYmFzZUZyZXF1ZW5jeT0iLjkiIG51bU9jdGF2ZXM9IjMiIHN0aXRjaFRpbGVzPSJzdGl0Y2giLz48ZmVDb2xvck1hdHJpeCB0eXBlPSJzYXR1cmF0ZSIgdmFsdWVzPSIuMyIvPjxmZUNvbXBvbmVudFRyYW5zZmVyPjxmZUZ1bmNSIHR5cGU9ImdhbW1hIiBzbG9wZT0iLjMiIGludGVyY2VwdD0iLjMiLz48ZmVGdW5jRyB0eXBlPSJnYW1tYSIgc2xvcGU9Ii4zIiBpbnRlcmNlcHQ9Ii4zIi8+PGZlRnVuY0IgdHlwZT0iZ2FtbWEiIHNsb3BlPSIuMyIgaW50ZXJjZXB0PSIuMyIvPjxmZUZ1bmNBIHR5cGU9ImxpbmVhciIgc2xvcGU9Ii4zIi8+PC9mZUNvbXBvbmVudFRyYW5zZmVyPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNwcmVmaXhfX2EpIi8+PC9zdmc+');
+  --svg-hrule: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiI+PHBhdGggZmlsbD0iaHNsKDIyOCwgMTYlLCAxMiUpIiBzdHJva2U9ImhzbCgyMTUsIDE2JSwgMjYlKSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBkPSJNMCAxMy41YzMgMCAzLTEyIDYtMTJzMyAxMiA2IDEyIi8+PC9zdmc+");
+  --svg-thead: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxNiI+PHBhdGggZmlsbD0iaHNsKDIyOCwgMTYlLCAyMiUpIiBzdHJva2U9ImhzbCgyNTUsIDE2JSwgMTYlKSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0ic3F1YXJlIiBkPSJNMCAxMy41YzMgMCAzLTEyIDYtMTJzMyAxMiA2IDEyIiBzdHlsZT0ibWl4LWJsZW5kLW1vZGU6b3ZlcmxheSIvPjwvc3ZnPg==");
+  --svg-noise: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48ZmlsdGVyIGlkPSJwcmVmaXhfX2EiPjxmZVR1cmJ1bGVuY2UgYmFzZUZyZXF1ZW5jeT0iLjkiIG51bU9jdGF2ZXM9IjMiIHN0aXRjaFRpbGVzPSJzdGl0Y2giLz48ZmVDb2xvck1hdHJpeCB0eXBlPSJzYXR1cmF0ZSIgdmFsdWVzPSIuMyIvPjxmZUNvbXBvbmVudFRyYW5zZmVyPjxmZUZ1bmNSIHR5cGU9ImdhbW1hIiBzbG9wZT0iLjMiIGludGVyY2VwdD0iLjMiLz48ZmVGdW5jRyB0eXBlPSJnYW1tYSIgc2xvcGU9Ii4zIiBpbnRlcmNlcHQ9Ii4zIi8+PGZlRnVuY0IgdHlwZT0iZ2FtbWEiIHNsb3BlPSIuMyIgaW50ZXJjZXB0PSIuMyIvPjxmZUZ1bmNBIHR5cGU9ImxpbmVhciIgc2xvcGU9Ii4zIi8+PC9mZUNvbXBvbmVudFRyYW5zZmVyPjwvZmlsdGVyPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNwcmVmaXhfX2EpIi8+PC9zdmc+");
   --svg-verti: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12pt 9pt" width="12pt" height="9pt"><path style="transform: rotate(90deg) translateY(-11pt);" fill="hsl(200, 14%, 22%)" stroke="hsl(255, 16%, 16%)" stroke-width="1.5pt" stroke-linecap="square" d="M0,13.5c3,0,3-12,6-12s3,12,6,12" /></svg>');
 }
 
@@ -164,7 +170,7 @@ html {
   background-size: 72pt;
 }
 
-body[data-vscode-theme-kind='vscode-dark'] {
+body[data-vscode-theme-kind="vscode-dark"] {
   /*--- Editor variables */
   --vscode-font-size: var(--markdown-font-size, 15px) !important;
   --vscode-editor-font-family: var(--font-family-mono, inherit) !important;
@@ -354,11 +360,11 @@ body[data-vscode-theme-kind='vscode-dark'] {
 }
 
 .markdown-body ul ul {
-  list-style-type: '→ ';
+  list-style-type: "→ ";
 }
 
 .markdown-body ul ul ul {
-  list-style-type: '∗ ';
+  list-style-type: "∗ ";
 }
 
 .markdown-body li p:first-child {
@@ -369,14 +375,14 @@ body[data-vscode-theme-kind='vscode-dark'] {
   margin-block-start: var(--gap-xs);
 }
 
-.markdown-body li:has(input[type='checkbox']) {
+.markdown-body li:has(input[type="checkbox"]) {
   display: table;
   margin-block-start: 0;
   margin-inline-start: var(--gap-xs);
   position: relative;
 }
 
-.markdown-body input[type='checkbox'] {
+.markdown-body input[type="checkbox"] {
   appearance: none;
   background: var(--surface);
   border-radius: var(--round);
@@ -396,19 +402,19 @@ body[data-vscode-theme-kind='vscode-dark'] {
   vertical-align: text-top;
 }
 
-.markdown-body input[type='checkbox']:hover {
+.markdown-body input[type="checkbox"]:hover {
   cursor: pointer;
 }
 
-.markdown-body input[type='checkbox']:checked {
+.markdown-body input[type="checkbox"]:checked {
   outline-color: hsla(var(--purple), 32%, 32%, 0.32);
   background: hsl(var(--violet), 32%, 16%);
 }
 
-.markdown-body input[type='checkbox']:checked::after {
+.markdown-body input[type="checkbox"]:checked::after {
   color: hsl(var(--chartreuse), 32%, 64%);
   /*--- Unicode checkmark character "✓" */
-  content: '\2713';
+  content: "\2713";
   font-family: var(--font-title, inherit);
   font-feature-settings: var(--font-features-mono);
   font-size: 1.4rem;
@@ -424,7 +430,7 @@ body[data-vscode-theme-kind='vscode-dark'] {
   transform: translate(-50%, -50%);
 }
 
-.markdown-body input[type='checkbox'] + label {
+.markdown-body input[type="checkbox"] + label {
   display: inline-block;
   margin: var(--px-0-5) var(--px1-5) 0 0;
 }
@@ -597,7 +603,7 @@ body[data-vscode-theme-kind='vscode-dark'] {
   align-self: stretch;
   background-position: 0 0;
   background-repeat: round;
-  content: '';
+  content: "";
   height: 1em;
   z-index: -1;
 }
@@ -709,7 +715,7 @@ body[data-vscode-theme-kind='vscode-dark'] {
 
 .markdown-body table thead::before,
 .markdown-body table thead::after {
-  content: '';
+  content: "";
   display: flex;
   font-size: 1rem;
   height: 1rem;
@@ -1035,7 +1041,7 @@ body[data-vscode-theme-kind='vscode-dark'] {
   background-color: var(--outline-50);
   border-radius: var(--round);
   color: var(--foreground-subtle);
-  content: '▶︎';
+  content: "▶︎";
   display: inline-block;
   max-height: var(--gap-sm);
   max-width: var(--gap-sm);
@@ -1043,7 +1049,7 @@ body[data-vscode-theme-kind='vscode-dark'] {
 }
 
 .markdown-body details[open] > summary::marker {
-  content: '▼';
+  content: "▼";
   font-size: larger;
   vertical-align: baseline;
   max-height: var(--gap-sm);

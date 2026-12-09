@@ -7,7 +7,7 @@
 #   LMS_BIN             lms CLI (default ~/.lmstudio/bin/lms)
 #   LMS_MODEL_KEY       model to load (default the qwen3.5 4B distill)
 #   LMS_IDENTIFIER      API identifier (default qwen3.5-4b-distill)
-#   LMS_CONTEXT_LENGTH  default 8192
+#   LMS_CONTEXT_LENGTH  default 6144
 #   LMS_PARALLEL        default 2
 #   LMS_GPU             offload ratio, "off" or "max" (default 0.5)
 #   LMS_WAIT            seconds to wait for LM Studio to come up (default 120)
@@ -17,7 +17,7 @@ set -euo pipefail
 LMS="${LMS_BIN:-$HOME/.lmstudio/bin/lms}"
 MODEL_KEY="${LMS_MODEL_KEY:-qwen3.5-4b-emperoai-qwen3.8-distill-heretic-abliterated}"
 IDENTIFIER="${LMS_IDENTIFIER:-qwen3.5-4b-distill}"
-CONTEXT_LENGTH="${LMS_CONTEXT_LENGTH:-8192}"
+CONTEXT_LENGTH="${LMS_CONTEXT_LENGTH:-6144}"
 PARALLEL="${LMS_PARALLEL:-2}"
 GPU="${LMS_GPU:-0.5}"
 WAIT="${LMS_WAIT:-120}"

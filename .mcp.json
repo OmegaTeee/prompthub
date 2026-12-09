@@ -5,8 +5,9 @@
       "command": "node",
       "args": ["/Users/visualval/.local/share/prompthub/mcps/prompthub-bridge.js"],
       "env": {
+        "AUTHORIZATION": "Bearer ${env:PH_API_TOKEN}",
         "PROMPTHUB_URL": "http://127.0.0.1:9090",
-        "CLIENT_NAME": "claude-code",
+        "CLIENT_NAME": "vscode",
         "TOOL_DISCLOSURE": "progressive",
         "TIER1_SERVERS": "sequential-thinking,context7,memory",
         "EXCLUDE_TOOLS": "perplexity-comet,duckduckgo"

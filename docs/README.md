@@ -14,14 +14,14 @@ Canonical definitions for project terms (router, bridge, proxy, enhancement, pri
 
 ## Folders
 
-| Folder                             | Contents                                                                     |
-| ---------------------------------- | ---------------------------------------------------------------------------- |
-| **[api/](api/)**                   | OpenAPI spec, endpoint reference, enhancement API                            |
-| **[architecture/](architecture/)** | ADRs (stdio, circuit breaker, async-first, etc.) and comparison docs         |
-| **[features/](features/)**         | Feature docs (OpenAI proxy, memory system)                                   |
-| **[guides/](guides/)**             | User reference: getting-started, features, operations                        |
-| **[models/](models/)**             | Local model stacks, runtime roles, and operating requirements                |
-| **[modules/](modules/)**           | Module documentation (servers, tool registry)                                |
+| Folder                             | Contents                                                             |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| **[api/](api/)**                   | OpenAPI spec, endpoint reference, enhancement API                    |
+| **[architecture/](architecture/)** | ADRs (stdio, circuit breaker, async-first, etc.) and comparison docs |
+| **[features/](features/)**         | Feature docs (OpenAI proxy, memory system)                           |
+| **[guides/](guides/)**             | User reference: getting-started, features, operations                |
+| **[models/](models/)**             | Local model stacks, runtime roles, and operating requirements        |
+| **[modules/](modules/)**           | Module documentation (servers, tool registry)                        |
 
 ### Key References
 

@@ -20,17 +20,17 @@ open http://localhost:9090/dashboard          # servers, cache, circuit breakers
 
 Useful endpoints:
 
-| Endpoint | Shows |
-| --- | --- |
-| `GET /health` | `status`, `services.router`, `services.llm` (`up`/`down`), cache hit rate, per-server summary |
-| `GET /servers` | MCP servers and state |
-| `GET /circuit-breakers`, `POST /circuit-breakers/{name}/reset` | Breaker state and manual reset |
-| `GET /llm/stats` | Enhancement cache and LLM health |
-| `GET /tools/stats` | Tool registry (cached servers, total tools) |
-| `GET /audit/activity?client_id=<name>&limit=50` | Persistent HTTP activity log |
-| `GET /audit/integrity/verify` | Audit log checksum verification |
-| `GET /security/alerts` | Recent security alerts |
-| `GET /clients/{name}/tool-profile`, `/model-profile` | Resolved per-client profiles |
+| Endpoint                                                       | Shows                                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /health`                                                  | `status`, `services.router`, `services.llm` (`up`/`down`), cache hit rate, per-server summary |
+| `GET /servers`                                                 | MCP servers and state                                                                         |
+| `GET /circuit-breakers`, `POST /circuit-breakers/{name}/reset` | Breaker state and manual reset                                                                |
+| `GET /llm/stats`                                               | Enhancement cache and LLM health                                                              |
+| `GET /tools/stats`                                             | Tool registry (cached servers, total tools)                                                   |
+| `GET /audit/activity?client_id=<name>&limit=50`                | Persistent HTTP activity log                                                                  |
+| `GET /audit/integrity/verify`                                  | Audit log checksum verification                                                               |
+| `GET /security/alerts`                                         | Recent security alerts                                                                        |
+| `GET /clients/{name}/tool-profile`, `/model-profile`           | Resolved per-client profiles                                                                  |
 
 Repo scripts (all in `app/scripts/`): `diagnose.sh`, `manage-keys.py` (Keychain credentials), `prompthub-start.zsh`, `prompthub-kill.zsh`, `lms-start.sh` (loads the router's model; run at login by `com.prompthub.lms.plist`), `test.sh`, `router/validate-mcp-servers.sh`, `router/restart_mcp_servers.py`, `system/launchctl-env-audit.sh`, `system/audit-maintenance.sh`. See `app/scripts/README.md`.
 
@@ -131,12 +131,12 @@ PromptHub talks to any OpenAI-compatible server through `LLM_HOST` and `LLM_PORT
 
 Which model is used where is configured, not hardcoded. Read these instead of this guide when in doubt:
 
-| Role | Where it is set |
-| --- | --- |
-| Enhancement default (code-level safety net) | `LLM_MODEL` in `app/.env`, default in `app/router/config/settings.py` |
-| Named bundles: `daemon`, `coder`, `instruct` | `model_profiles` in `app/configs/enhancement-rules.json` |
-| Per-client choice | `model_profile` or `model` on the client's rule |
-| Orchestrator | `LLM_ORCHESTRATOR_MODEL` (a reasoning-capable model) |
+| Role                                         | Where it is set                                                       |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| Enhancement default (code-level safety net)  | `LLM_MODEL` in `app/.env`, default in `app/router/config/settings.py` |
+| Named bundles: `daemon`, `coder`, `instruct` | `model_profiles` in `app/configs/enhancement-rules.json`              |
+| Per-client choice                            | `model_profile` or `model` on the client's rule                       |
+| Orchestrator                                 | `LLM_ORCHESTRATOR_MODEL` (a reasoning-capable model)                  |
 
 Current profile mapping: `daemon` and `instruct` use
 `phi-4-mini-instruct`; `coder` uses `phi-4-mini-reasoning`. Client-level
@@ -154,12 +154,12 @@ Guidance for choosing models:
 LM Studio CLI:
 
 ```bash
-lms ls                       # downloaded models
-lms get <model-identifier>   # download
-lms ps                       # loaded models
-lms load <model>             # load
-lms unload <model>           # free memory
-lms server start             # start the API server
+lms ls                      # downloaded models
+lms get <model-identifier>  # download
+lms ps                      # loaded models
+lms load <model>            # load
+lms unload <model>          # free memory
+lms server start                    # start the API server
 ```
 
 After changing models, run `curl http://localhost:9090/clients/<name>/model-profile` and one `POST /llm/enhance` request to confirm the resolved model responds.
@@ -192,7 +192,7 @@ Qwen models through the Hugging Face cache. Models may be prefetched with
 GPU offload. `rag_search` and `rag_sync` do not load Ornith.
 
 ```bash
-rag/.venv/bin/ragctl status
+rag/.venv/bin/ragctl status -->
 rag/.venv/bin/ragctl sync
 rag/.venv/bin/ragctl models ensure
 rag/.venv/bin/ragctl proposal show <id>
@@ -234,14 +234,14 @@ curl -X POST "http://localhost:9090/tools/cleanup?retention_days=30"
 
 Everything persistent lives under `DATA_DIR` (default `~/.prompthub/`). Each file can be overridden independently:
 
-| File | Setting | Used by |
-| --- | --- | --- |
-| `cache.db` | `CACHE_DB_PATH` | Persistent cache, enhancement cache |
-| `activity.db` | `ACTIVITY_DB_PATH` | HTTP activity log |
-| `memory.db` | `MEMORY_DB_PATH` | Session memory |
-| `tool_registry.db` | `TOOL_REGISTRY_DB_PATH` | Tool registry |
-| `audit.log` | `AUDIT_LOG_PATH` | Structured audit log |
-| `audit_checksums.json` | `AUDIT_CHECKSUM_PATH` | Audit tamper detection |
+| File                   | Setting                 | Used by                             |
+| ---------------------- | ----------------------- | ----------------------------------- |
+| `cache.db`             | `CACHE_DB_PATH`         | Persistent cache, enhancement cache |
+| `activity.db`          | `ACTIVITY_DB_PATH`      | HTTP activity log                   |
+| `memory.db`            | `MEMORY_DB_PATH`        | Session memory                      |
+| `tool_registry.db`     | `TOOL_REGISTRY_DB_PATH` | Tool registry                       |
+| `audit.log`            | `AUDIT_LOG_PATH`        | Structured audit log                |
+| `audit_checksums.json` | `AUDIT_CHECKSUM_PATH`   | Audit tamper detection              |
 
 Back up by copying the directory while the router is stopped.
 

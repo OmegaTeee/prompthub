@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 ## [Unreleased]
 
 ### Added
+
 - **On-demand QwenStack-RAG subsystem**: Added a top-level `rag/` package with incremental repository indexing, Qwen3 embeddings and reranking, grounded Ornith answers, review-only patch proposals, digest-gated CLI application restricted to `rag/**`, strict MCP tools, isolated deployment dependencies, and a dedicated non-enhancing PromptHub identity.
 - **`response_format` passthrough on `/v1/chat/completions`**: structured-output requests (`json_schema`, `json_object`) are forwarded to the LLM server on both the streaming and non-streaming paths, a non-object value is rejected with 422, and the server decides which types it supports (LM Studio accepts only `json_schema`; llama.cpp-based servers such as Unsloth Studio also accept `json_object`).
 - **LM Studio model loader** `app/scripts/lms-start.sh` and LaunchAgent `com.prompthub.lms.plist`: at login, start LM Studio's server and load the router's model under the `qwen3.5-4b-distill` identifier the configs use, doing nothing if it is already loaded.
@@ -53,11 +54,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **`homebrew` MCP server dropped**: Removed the `brew mcp-server` entry (registered in PR #18, `auto_start: false`) from `app/configs/mcp-servers.json`. Running Homebrew operations is already covered by `desktop-commander` shelling out to `brew`, so the dedicated server was redundant; nothing else referenced it (grep across configs/docs/bridge confirmed). No package to uninstall — `mcp-server` ships inside Homebrew. Server count: 11 → 10.
 
 ### Docs
+
 - **Documentation hygiene for PRs #31–#33** (PR #35): Updated `CLAUDE.md` Key Patterns to point at `model_profile` / `tool_profile` rather than implying a single fixed model per client; added the two new `/clients/{name}/*-profile` endpoints to the API list; expanded the `enhancement-rules.json` description to mention `model_profiles` / `model_profile` / `tool_profile`. Added a "2026-05-25 — Per-Client Model Profiles (Opt-In)" update block to ADR-008 explaining the opt-in mechanism without superseding the canonical two-model architecture. Glossary gains `Model profile` and `Tool profile` entries and updates `Progressive disclosure` from `*(Planned)*` to shipped state. `TODOS.md` ticks Phase 2.
-- **Copilot-review cleanup pass (this PR)**: Corrected the docstring claim that `discover_tools` POSTs to `/mcp/{server}/tools/list` (it actually goes through `/tools/call` with JSON-RPC `method: "tools/list"`) in `mcps/prompthub-bridge.js` and `docs/notes/plans/progressive-tool-disclosure.md`. Tightened the `model_profile` rendering in the dashboard Token Budget panel so a typo'd profile name shows a "not found" badge instead of misleadingly reading "via profile X" alongside the fallback model — added `model_profile_resolved` boolean from `dashboard/router.py` to the template. Sharpened the partial-env-config wording in `docs/glossary.md`, `docs/guides/11-progressive-tool-disclosure.md`, and `mcps/README.md` to specify that the router fetch fires only when *both* `TOOL_DISCLOSURE` and `TIER1_SERVERS` are unset, and documented the two failure modes when only one is set. Made the meta-tools-always-present fact explicit in the user guide. Stripped manual column alignment in `MODEL_CONTEXT_TOKENS` so `ruff format` is stable. Replaced stale "(this PR)" references in earlier changelog entries with their canonical PR numbers.
+
+- **Copilot-review cleanup pass (this PR)**: Corrected the docstring claim that `discover_tools` POSTs to `/mcp/{server}/tools/list` (it actually goes through `/tools/call` with JSON-RPC `method: "tools/list"`) in `mcps/prompthub-bridge.js` and `docs/notes/plans/progressive-tool-disclosure.md`. Tightened the `model_profile` rendering in the dashboard Token Budget panel so a typo'd profile name shows a "not found" badge instead of misleadingly reading "via profile X" alongside the fallback model — added `model_profile_resolved` boolean from `dashboard/router.py` to the template. Sharpened the partial-env-config wording in `docs/glossary.md`, `docs/guides/11-progressive-tool-disclosure.md`, and `mcps/README.md` to specify that the router fetch fires only when _both_ `TOOL_DISCLOSURE` and `TIER1_SERVERS` are unset, and documented the two failure modes when only one is set. Made the meta-tools-always-present fact explicit in the user guide. Stripped manual column alignment in `MODEL_CONTEXT_TOKENS` so `ruff format` is stable. Replaced stale "(this PR)" references in earlier changelog entries with their canonical PR numbers.
 - **Progressive Tool Disclosure user guide** (PR #36): Added `docs/guides/11-progressive-tool-disclosure.md` — an end-user guide covering what disclosure is (kitchen-drawer analogy + before/after), how to enable it per client (`tool_profile` block or `TOOL_DISCLOSURE`/`TIER1_SERVERS` env vars), how the agent discovers and loads tools on demand, tier-1 selection guidance, and a Testing & Verification section with five chat examples (including a false-pass warning). Added a "Progressive tool disclosure" component-reference section to `mcps/README.md` (env vars, the `discover_tools`/`load_server_tools` meta-tools, env > router > full precedence, active-set rules, startup log). Indexed the new guide in `docs/guides/README.md`.
 
 ### Fixed
+
 - **`/v1` error bodies were nested under `detail`**: every `/v1` error, including request validation failures, now returns OpenAI's top-level `{"error": {...}}` envelope as `openapi.yaml` documents, so OpenAI SDKs surface the real message; other routes keep FastAPI's `{"detail": ...}`.
 - **LLM-server 4xx errors became 502s and tripped the circuit breaker**: `/v1/chat/completions` and `/v1/responses` now return the LLM server's own 4xx status and message (for example LM Studio rejecting `json_object`), without retrying or counting it as a breaker failure; 5xx errors still map to 502.
 - **`/v1/chat/completions` dropped sampling fields**: the non-streaming path no longer drops `top_p` and `stop`, and both paths now forward `frequency_penalty`, `presence_penalty`, and `user`, which the request model accepted but never sent.
@@ -89,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **Perplexity tool name double-prefix** (PR #10): Bridge exposed `perplexity-comet_comet_connect` (double "comet"). Added `TOOL_PREFIX_ALIASES` system with built-in default mapping `perplexity-comet → perplexity` and stripping `comet_` from tool names. Result: `perplexity_connect`, `perplexity_ask`, etc. Bidirectional: forward in `getAllTools()`, reverse in `callTool()`. Extensible via env var for future servers.
 
 ### Added
+
 - **Cross-session memory search**: New `POST /sessions/search` endpoint and `prompthub_memory_search` bridge meta-tool. SQLite FTS5-backed BM25 ranking over `session_facts` + `session_memory_blocks`; client_id-scoped by default with `cross_client: true` opt-in. Implements Tier 2 of the comet research-delegate plan — chat models now have a "thread context first" path before reaching for browser tools. Updates `clients/TOOL_USE.md` with a memory-search-first routing rule and a "Memory search before research" section.
 - **Agent-initiated server start meta-tools** (PR #20): The bridge now exposes two synthetic tools for managing on-demand servers — `prompthub_list_available_servers` (returns all configured servers with status) and `prompthub_start_server` (POSTs to `/servers/{name}/start`, polls for `running` status, then sends a `notifications/tools/list_changed` so MCP clients re-fetch tools). Lets agents discover and start `auto_start: false` servers (`obsidian`, `chrome-devtools-mcp`, `browsermcp`, `applescript-mcp`, `homebrew`) without out-of-band intervention. Prerequisite for Progressive Tool Disclosure Phase 1.
 - **`llm_api_key` keyring fallback** (PR #15): `Settings.model_post_init` now resolves `llm_api_key` from Keychain account `lm_api_token` (service `prompthub`) when not set in env, mirroring the existing `openrouter_api_key` resolution. Added `LM_API_TOKEN` env-var alias (LM Studio's official name).
@@ -101,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **Project-root `.mcp.json`** (PR #7): Relative symlink to `clients/claude/code-mcp.json` so Claude Code auto-discovers prompthub-bridge, skills-mcp, and fetch MCP servers.
 
 ### Removed
+
 - **`mcps/obsidian-wrapper/`** (PR #9): Deleted shell wrapper scripts, README, and bin/ directory. Superseded by keyring env blocks in `mcp-servers.json` — the router's `process_env_config()` handles credential injection directly.
 - **`@brave/brave-search-mcp-server`** (PR #9): Unused npm package. Keyring entry (`brave_api_key`) already cleaned in PR #5.
 - **`@perplexity-ai/mcp-server`** (PR #9): Parked in favor of `perplexity-comet` (CDP browser bridge). Evaluation note at `docs/notes/research/eval-perplexity-ai-mcp.md`.
@@ -108,6 +114,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **Legacy symlinks** (PR #7): `clients/claude-code`, `clients/claude-desktop` (superseded by `clients/claude/` folder), `mcp.json` at root (superseded by `.mcp.json`).
 
 ### Changed
+
 - **Comet tool prefix renamed `perplexity_*` → `comet_*`**: Bridge `TOOL_PREFIX_ALIASES` for the `perplexity-comet` server now uses `displayPrefix: 'comet'` (was `'perplexity'`). The tools control a Comet browser via CDP; "comet" reflects what the tools do, while "perplexity" was leaning on the parent brand. Affected names: `comet_ask`, `comet_connect`, `comet_poll`, `comet_screenshot`, `comet_stop`, `comet_tabs`, `comet_mode`, `comet_upload`. The `perplexity` enhancement rule's system prompt was simultaneously tuned for Comet's UI behavior (complete-sentence questions, explicit URLs, mode hints), and `clients/TOOL_USE.md` plus the active LM Studio thinking preset were updated. The PR #10 alias scheme is unchanged otherwise; only the display prefix swapped.
 - **Unified Keychain naming on `prompthub:<key>/$USER`** (PR #18): PromptHub credentials migrated from `service=prompthub, account=<key>` to `service=prompthub:<key>, account=$USER`. `KeyringManager`, `Settings._get_from_keyring`, and `manage-keys.py` build service names from a `prompthub:` prefix; `mcp-servers.json` `{source: "keyring"}` entries dropped the now-redundant `service` field. Each credential now appears as a distinct entry in Keychain Access. 12 entries migrated; 8 legacy duplicates and 5 orphan duplicates cleaned up post-verification. Shell helper `keychain_secret()` in `clients/dotfiles/shell_common.sh` extended to a 3-level fallback chain (`prompthub:<key>/$USER` → `prompthub/<key>` → `<KEY-UPPERCASE>/$USER`).
 - **`manage-keys.py` moved to `app/scripts/`** (PR #18): Canonical invocation is now `python scripts/manage-keys.py` from `app/` with venv active. Empty `scripts/security/` directory removed. README, `app/.env.example`, `app/configs/README.md`, `mcps/README.md`, and `scripts/README.md` updated to match.
@@ -115,24 +122,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **`mcps/README.md` rewritten** (PR #9): Server count 7 → 10. Fixed every stale fact (memory auto_start, fetch binary path). Added bridge documentation (env vars, schema minification, tool prefixing), keyring pattern for new servers, and current diagnostics commands.
 
 ### Added (prior)
+
 - **Per-client `setup.sh` scripts**: Each client directory now has a self-contained shell script that creates symlinks (for symlink-safe clients) or prints setup instructions (for GUI/shared-config clients). Scripts are idempotent and self-documenting — header comments declare source, target, and strategy.
 - **`scripts/diagnose.sh`**: Pure-shell replacement for `python -m cli diagnose`. Checks node, bridge file, router health, server status, and per-client config symlinks. Auto-discovers clients by scanning `clients/*/setup.sh`.
 
 ### Removed
-- **Python CLI** (`app/cli/`): Removed all 9 modules (main, models, generator, installer, validator, profiles, diagnostics, __init__, __main__) and `tests/test_cli.py` (91 tests). Replaced by per-client `setup.sh` scripts and `scripts/diagnose.sh`.
+
+- **Python CLI** (`app/cli/`): Removed all 9 modules (main, models, generator, installer, validator, profiles, diagnostics, **init**, **main**) and `tests/test_cli.py` (91 tests). Replaced by per-client `setup.sh` scripts and `scripts/diagnose.sh`.
 - **`/configs/*` API endpoints**: Removed `app/router/routes/client_configs.py` and its 5 HTTP endpoints (`/configs/claude-desktop`, `/configs/vscode`, `/configs/vscode-tasks`, `/configs/raycast`, `/configs/open-webui`). Client configs now live as static files in `clients/`.
 - **`typer` dependency**: Removed from `requirements.txt` (was only used by CLI).
 
 ### Added (prior)
+
 - **OpenCode client support**: New `ClientType.opencode` with `~/.opencode.json` config path, `type: stdio` extra field, and merge install strategy. OpenCode uses `["KEY=VALUE"]` array format for env vars (unlike the dict format used by all other clients) — handled transparently via new `env_as_array` property on `ClientType` and conversion in `wrap_for_client()`.
 - **OpenCode enhancement profile**: Code-focused, Git-aware prompt rewriting (`enhancement-rules.json`). API key `sk-prompthub-opencode-001` with `enhance: true`.
 - **OpenCode MCP config**: `clients/opencode/mcp.json` (bridge config with array env) and `clients/opencode/opencode.json` (LM Studio provider template with keyring placeholder).
 
 ### Fixed
+
 - **LLM auth dropped by enhancement service**: `EnhancementService.__init__()` reconstructed `LLMConfig` from individual fields but omitted `extra_headers`, silently dropping the `Authorization` header. This caused `LLM: down` health status whenever LM Studio required auth. The OpenAI-compatible proxy and orchestrator were unaffected because they build their own httpx clients directly. Fixed by copying `extra_headers` through the reconstruction.
 - **`LLM_HOST=localhost` → `127.0.0.1`**: Prevents IPv6 resolution issues when LM Studio listens on IPv4 only.
 
 ### Changed
+
 - **Architecture and active docs refreshed for current terminology**: Rewrote `docs/architecture/README.md` around the current router/bridge/proxy split, moved dashboard refactor notes under `docs/notes/plans/`, cleaned current guides and client READMEs to match the repo-managed setup workflow, and labeled historical ADR/research documents so stale terms no longer read as current guidance.
 - **LM Studio planner template**: Rewrote `clients/lm-studio/prompt_templates/planner.txt` to match the lightweight task-template format used by the other LM Studio presets and documented it in the template README.
 - **LM Studio chat presets**: Rewrote the task presets in `clients/lm-studio/prompt_templates/` with consistent metadata, higher token budgets, clearer workflow-specific instructions, and an updated README for the on-disk template set.
@@ -142,6 +154,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **28 new CLI tests** (63 → 91): Properties for all new clients, `wrap_for_client` for Zed/JetBrains, Cherry Studio generation, Codex `NotImplementedError`, generic merge, symlink install, JSONC parsing.
 
 ### Changed
+
 - **Data-driven `wrap_for_client`**: Replaced if/elif chain with generic nesting using `client_type.config_key_path` tuple. Handles all formats: `mcpServers` (Claude/Cursor/Raycast/LM Studio), `mcp.servers` (VS Code), `context_servers` (Zed), `servers` (JetBrains). Adding future clients requires zero function changes.
 - **Generic `ConfigInstaller._merge_generic()`**: Replaced `_merge_standard()` + `_merge_vscode()` with a single method navigating any key path depth. Supports all current and future config formats.
 - **Symlink install strategy**: `ConfigInstaller` auto-detects symlink-safe clients (LM Studio, Cursor, Raycast) via `install_strategy` property. Writes config to `repo_dir()` and creates a symlink at the app's config path, making the repo the source of truth.
@@ -151,10 +164,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **CLI `list` command**: Now shows install strategy (`bridge, merge` / `bridge, symlink` / `http, merge`) for each client.
 
 ### Added (prior)
+
 - **Local LLM recommendations guide** (`docs/guides/10-local-llm-recommendations.md`): Role-based model selection guide covering 8 use-case roles (Fast Chat, Reasoning, Coding, Assistant, Agent, Inline, Research, Embedding), 7 model families (Qwen3, Llama 4, Gemma 3, Phi-4, Mistral/Devstral, DeepSeek, GPT-OSS), quantization trade-offs with RAM formula, hardware requirement tables for 8/16/32/64 GB tiers, and PromptHub's current setup rationale.
 - **New model cards**: `llm-qwen3-4b-2507`, `llm-qwen3-4b-thinking-2507`, `emb-nomic-embed-text-v1.5`, `emb-qwen3-embedding-0.6b` in `docs/notes/models/`. Removed 6 stale cards (gemma3-4b, gemma3-27b, qwen3-14b, qwen3-coder-30b, qwen35-2b, bge-m3).
 
 ### Changed
+
 - **Simplified model inventory**: Reduced from 7 models to 4. All clients now use `qwen/qwen3-4b-2507` for enhancement (was per-client: gemma3:4b/gemma3:27b/qwen3-coder:30b). Orchestrator moved from `qwen3-14b-mlx` (14B, 40K ctx) to `qwen/qwen3-4b-thinking-2507` (4B thinking variant, 262K ctx). Total loaded memory: ~5 GB (down from ~13 GB+). No JIT model swapping — both LLMs stay resident.
 - **LM Studio docs alignment**: Fixed reasoning field name in `/v1/responses` adapter — LM Studio v0.3.23+ uses `message.reasoning` (not `reasoning_content`). Now checks both fields for cross-server compatibility.
 - **Documentation model audit**: Updated model references across 16+ documentation files (CLAUDE.md, steering/tech.md, ADR-008, 7 user guides, README.md, QUICKSTART.md, OLLAMA-OPENAI-API.md). Replaced all Ollama-style `model:tag` names with LM Studio `publisher/model` format. ADR-008 updated with 2026-03-28 simplification addendum.
@@ -168,6 +183,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **31 new unit tests** (125 → 156): `_parse_json_response()` (7 tests), `_handle_llm_error()` (4 tests), `_flatten_content()` (7 tests), `_build_responses_response()` edge cases (6 tests), `_server_action()` + thin wrappers (7 tests).
 
 ### Fixed
+
 - **`temperature=0` bug in `/v1/responses`**: `body.temperature or 0.7` treated `0.0` as falsy, silently overriding deterministic output requests. Fixed to explicit `None` check.
 - **SSE error JSON escaping**: Streaming error messages used hand-escaped string formatting that broke on newlines and backslashes. Replaced with `json.dumps()`.
 - **JSON parse error in LLMClient**: `response.json()` on non-JSON responses (e.g., HTML error pages from misconfigured proxy) raised unhandled `JSONDecodeError`. Now caught and wrapped in `LLMError` with body preview.
@@ -176,6 +192,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 ---
 
 ### Added (prior)
+
 - **`clients/` directory**: Separated client application settings (VS Code, Codex, OpenClaw, Copilot OAI extension, Open WebUI MCPO example) from MCP bridge configs. `mcps/configs/` now holds only MCP bridge configs; `clients/` holds editor prefs, agent configs, and integration examples.
 - **`docs/notes/` convention**: Established naming convention (`llm-`, `plan-`, `idea-`, `eval-` prefixes), YAML frontmatter with status lifecycle (`draft` → `review` → `final`), and README. Renamed misnamed `llm-gemma3:4b.md` → `llm-qwen3-14b-model-card.md`, `prompthub-rag-improvement-plan.md` → `plan-rag-improvement.md`.
 - **Model cards** for all 5 local models: `qwen3:14b` (orchestrator + OpenClaw), `gemma3:4b` (default enhancement), `gemma3:27b` (Claude Desktop enhancement), `qwen3-coder:30b` (Claude Code enhancement), `bge-m3` (embeddings). Each card documents manifest, capabilities, parameters, PromptHub roles, and recommendations.
@@ -201,6 +218,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - Gateway module docstring documenting the Streamable HTTP request path and dynamic factory pattern
 
 ### Changed (prior)
+
 - **LLM backend abstraction**: Renamed all internal "Ollama" references to backend-agnostic "LLM" naming. Deleted native Ollama API client (~230 lines) and thinking-token NDJSON→SSE shim (~140 lines). One OpenAI-compatible code path works with LM Studio, Ollama, or any `/v1/` server. Settings: `LLM_HOST`, `LLM_PORT`, `LLM_MODEL`, `LLM_TIMEOUT` (old `OLLAMA_*` names still work as aliases). Routes: `/ollama/enhance` → `/llm/enhance`, `/ollama/stats` → `/llm/stats`, `/ollama/orchestrate` → `/llm/orchestrate`. Dashboard: "Ollama Models" → "Local Models".
 - **Docs: LM Studio migration**: Removed user-facing references to Ollama and updated guides to recommend LM Studio as the local LLM provider (docs/guides, QUICKSTART.md, README.md). Added LM Studio CLI examples (`lms get`, `lms server start`) and switched enhancement examples to `/llm/enhance`.
 - **Default enhancement model → qwen3.5:2b**: Replaced `gemma3:4b` with `qwen3.5:2b` (2.3B, Q8_0, 2.7 GB) as the default enhancement model across 6 clients (vscode, raycast, perplexity, cursor, comfyui, open-webui). Better instruction-following for text rewriting at lower resource cost. Fallback chain: `qwen3.5:2b → gemma3:27b → null`. Settings default updated. Cloud model mapping added. Model card created.
@@ -226,6 +244,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - Test suite: 153 → 225 passed (12 skipped)
 
 ### Fixed (prior)
+
 - **Memory MCP client hardcoded port**: `MemoryMCPClient` was initialized with `base_url="http://localhost:9090"` instead of deriving host/port from `Settings`. Running the router on a non-default port (e.g., `PORT=8080`) caused Memory MCP sync to silently fail. Now derives the URL from `settings.host`/`settings.port` with `0.0.0.0` → `127.0.0.1` translation for loopback connectivity.
 - **Script audit fixes**: Fixed broken `sys.path` in `test_security_alerts.py` and `test_keyring_integration.py` (pointed at `manual-tests/` instead of `app/`), stale `"obsidian"` server name → `"obsidian-mcp-tools"` in keyring test, and `((PASS++))` arithmetic crash under `set -e` in `validate-mcp-servers.sh`. Removed redundant `dev/run-tests.sh` (superseded by `test.sh`).
 - **Open WebUI port configuration**: Dashboard panel (`_get_open_webui_info()`) now reads port from `~/.prompthub/open-webui.json` instead of hardcoding 3000, so the HTMX widget correctly detects Open WebUI on non-default ports
@@ -258,12 +277,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - CLAUDE.md: added token budget pattern, enhancement module description, available agents section, table formatting
 
 ### Removed
+
 - `mcps/configs/claude-desktop-example.json` (replaced by `claude-desktop.json`)
 - `mcps/configs/claude_desktop_config.json` (dangling symlink to Claude's live config)
 - `mcps/configs/perplexity-mcp.json` (replaced by `perplexity.json`)
 - `notes` symlink (replaced by workspace folder)
 
 ### Documentation TODO
+
 - [x] **CLAUDE.md**: Add `X-Privacy-Level` header, `provider` response field, `OPENROUTER_*` env vars, `routes/` module, privacy/cloud patterns
 - [x] **ADR-007**: Cloud fallback decision — why OpenRouter free-tier, why not Together/Groq/direct DeepSeek API
 - [x] **`.env.example`**: Add `OPENROUTER_ENABLED`, `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL`, `OPENROUTER_TIMEOUT`, `OPENROUTER_DEFAULT_MODEL`, `CACHE_PERSISTENT`, `CACHE_DB_PATH`, `DATA_DIR`
@@ -277,54 +298,65 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 ## [0.1.4] - 2026-02-14
 
 ### Added
+
 - Steering documents for AI agents (`.claude/steering/product.md`, `tech.md`, `structure.md`)
 - Complete OpenAPI 3.0 spec coverage (43 endpoints, including `/v1/*` proxy)
 - Module coverage analysis (`docs/modules/COVERAGE-ANALYSIS.md`)
 
 ### Changed
+
 - Documentation restructuring: fixed broken links, promoted completed features, archived stale docs
 - Established documentation lifecycle pattern (reviews → features → archive)
 
 ### Fixed
+
 - Stale `guides/` references across ~15 files updated to point to Obsidian vault
 
 ### Removed
+
 - `PROJECT.md` (content incorporated into `.claude/steering/product.md`)
 
 ## [0.1.3] - 2026-02-13
 
 ### Changed
+
 - Migrated user guides from `guides/` to Obsidian vault (`~/Vault/PromptHub/`)
 - 28 user guide files created across 7 sections (Getting Started, Core Setup, Integrations, Workflows, Testing, Migration, Reference)
 - New Cursor IDE integration guide added to Obsidian vault
 
 ### Removed
+
 - `guides/` directory (50 files, 22,489 lines)
 
 ## [0.1.2] - 2026-02-12
 
 ### Added
+
 - **Cursor IDE integration**: global `~/.cursor/mcp.json` with unified bridge
 - **Obsidian MCP server**: configured with REST API plugin, SSL certificates
 - **Greptile MCP server**: keyring-based API key authentication
 
 ### Fixed
+
 - LLM_HOST normalization in settings (handles `http://localhost:11434` from env; also accepts OLLAMA_HOST for backward compatibility)
 - Plaintext secrets removed from `.mcp.json`, stored in macOS Keychain
 - Stale MCP paths updated from `~/.local/share/mcps/` to `~/prompthub/mcps/`
 
 ### Security
+
 - GitHub token and API keys moved to keyring, removed from config files
 
 ## [0.1.1] - 2026-02-12
 
 ### Changed
+
 - Renamed project from `agenthub` to `prompthub` across 169 files
 - Standardized credential management on Python `keyring` (macOS Keychain)
 
 ## [0.1.0] - 2026-02-12
 
 ### Added
+
 - **Core router**: FastAPI application at `localhost:9090`
 - **MCP server management**: spawn, monitor, auto-restart stdio MCP servers
 - **Prompt enhancement**: per-client LLM model routing (deepseek-r1, qwen2.5-coder)
