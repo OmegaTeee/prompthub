@@ -31,7 +31,7 @@ SAMPLE_SYSTEM = (
 )
 
 # All models used by enhancement-rules.json
-ACTIVE_MODELS = ["qwen3-4b-instruct-2507", "qwen3-4b-thinking-2507"]
+ACTIVE_MODELS = ["qwen3.5-4b-distill"]
 
 
 # ---------------------------------------------------------------------------

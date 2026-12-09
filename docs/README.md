@@ -20,6 +20,7 @@ Canonical definitions for project terms (router, bridge, proxy, enhancement, pri
 | **[architecture/](architecture/)** | ADRs (stdio, circuit breaker, async-first, etc.) and comparison docs         |
 | **[features/](features/)**         | Feature docs (OpenAI proxy, memory system)                                   |
 | **[guides/](guides/)**             | User reference: getting-started, features, operations                        |
+| **[models/](models/)**             | Local model stacks, runtime roles, and operating requirements                |
 | **[modules/](modules/)**           | Module documentation (servers, tool registry)                                |
 
 ### Key References
@@ -29,6 +30,7 @@ Canonical definitions for project terms (router, bridge, proxy, enhancement, pri
 - **[modules/servers.md](modules/servers.md)** — Server lifecycle and stdio bridge documentation
 - **[features/MEMORY-SYSTEM-COMPLETE.md](features/MEMORY-SYSTEM-COMPLETE.md)** — Session memory and context management
 - **[modules/README.md#tool-registry](modules/README.md#tool-registry)** — Tool registry cache and bridge schema minification
+- **[models/rag.md](models/rag.md)** — QwenStack-RAG models, tools, configuration, and safety boundaries
 
 #### Contributing
 

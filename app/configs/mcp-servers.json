@@ -86,6 +86,24 @@
       "health_check_interval": 30,
       "proxy_timeout": 180,
       "description": "Perplexity research via Comet browser CDP bridge"
+    },
+    "qwenstack-rag": {
+      "package": "prompthub-rag",
+      "transport": "stdio",
+      "command": "./rag/.venv/bin/prompthub-rag-mcp",
+      "args": [],
+      "env": {
+        "RAG_PROMPTHUB_TOKEN": {
+          "source": "keyring",
+          "key": "rag_maintainer_api_key"
+        }
+      },
+      "auto_start": false,
+      "restart_on_failure": false,
+      "max_restarts": 1,
+      "health_check_interval": 30,
+      "proxy_timeout": 900,
+      "description": "Local Qwen retrieval and Ornith patch proposals"
     }
   }
 }

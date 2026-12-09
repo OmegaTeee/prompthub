@@ -36,11 +36,24 @@ logger = logging.getLogger(__name__)
 # Source: model metadata (context_length from model manifest)
 # ---------------------------------------------------------------------------
 MODEL_CONTEXT_TOKENS: dict[str, int] = {
+    # Shared enhancement/orchestrator alias loaded by app/scripts/lms-start.sh.
+    "qwen3.5-4b-distill": 8_192,
     "qwen3-4b-instruct-2507": 262_144,
     "qwen3-4b-thinking-2507": 262_144,
     "qwen3-8b": 40_960,
     # 9B coder used by the "coder" model_profile (claude-code/codex/vscode)
     "ornith-1.0-9b-coder": 262_144,
+    # llama.cpp router presets (PromptHub daemon backend, :18080)
+    "LFM2-8B-A1B-Instruct-Quantum-IQ1C-Qwen3.6-35B-A3B-DISTILL2-i1-GGUF": 32_768,
+    "Qwopus3-5-9B-Coder-Flash-i1-GGUF": 65_536,
+    "Ornith-1.5-9B-GGUF": 32_768,
+    "Qwen3.5-4B-MTP-GGUF": 32_768,
+    "LFM2-1.2B-Tool-GGUF": 8_192,
+    "lfm2": 32_768,
+    "qwopus": 65_536,
+    "ornith": 32_768,
+    "qwen4": 32_768,
+    "daemon": 8_192,
     "_default": 8_192,
 }
 
