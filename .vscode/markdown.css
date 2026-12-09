@@ -1,104 +1,165 @@
-/* Modern - A clean, native look with rounded code blocks and tables */
-
-:root {
-  --font-mono: 'SF Mono Ligatures', ui-monospace, 'SF Mono', monospace;
-  --font-sans: 'SF Pro Text', ui-sans-serif, -apple-system, 'SF Pro', sans-serif;
-  --font-size: 12px;
-  --font-lheight: calc(1ex * 2.5);
-  --corner-shape: squircle;
-  --white: rgba(222, 227, 227, 0.88);
-  --black: rgba(16, 16, 25, 0.88);
-
-  /** Title ----**/
-  --font-heading-family: StackSansHeadline-Medium, 'Stack Sans Headline';
-  --font-heading: var(--font-heading-family), var(--font-mono);
-  --font-heading-wght: 600;
-  --font-heading-features: 'wght' var(--font-heading-wght), 'opsz' var(--font-size, 10.5pt);
-  --font-heading-variation: 'dliga', 'tnum';
-  --font-heading-lspace: calc(1ex * 0.025);
-  --font-heading-wspace: calc(1ch * 0.075);
-
-  /** Sans ----**/
-  --font-body-family: StackSansText-Light, 'Stack Sans Text', PublicSansRoman-Regular, 'Public Sans';
-  --font-body: var(--font-body-family), var(--font-sans);
-  --font-body-wght: 400;
-  --font-body-bold: 600;
-  --font-body-features: 'dliga', 'ss07', 'ss08';
-  --font-body-variation: 'wght' var(--font-body-wght), 'opsz' var(--font-size, 10.5pt);
-  --font-body-lspace: calc(1ex * 0.01);
-  --font-body-wspace: calc(1ch * 0.05);
-
-  /** Mono ----**/
-  --font-code-family: MartianMono-StdLt, 'Martian Mono', 'Liga Paper Mono', LigaDMMono-Regular;
-  --font-code: var(--font-code-family), var(--font-mono);
-  --font-code-lheight: calc(1ex * 3);
-  --font-code-wght: 450;
-  --font-code-features: 'ss02', 'ss05', 'dliga', 'zero';
-  --font-code-variation: 'wght' var(--font-code-wght), 'spacing' 0, 'opsz' var(--font-size, 10.5pt);
-  --font-code-lspace: calc(1ex * -0.05);
-  --font-code-wspace: calc(1ch * -0.25);
-
-  -moz-font-feature-settings: 'dlig';
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-font-feature-settings: 'dlig';
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: var(--font-size, 10.5pt);
-  font-feature-settings: 'kern';
-  font-optical-sizing: var(--font-size, 10.5pt);
-  font-size-adjust: from-font;
-  font-size: var(--font-size, 10.5pt);
-  font-synthesis: style;
-  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
-  font-variant-numeric: tabular-nums;
-  font-variation-settings: 'opsz' var(--font-size, 10.5pt);
+@font-face {
+  font-family: "Martian Grotesk VF";
+  src: url("file:///Users/visualval/Library/Fonts/Martian Grotesk VFVF.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-variation-settings:
+    "wght" 400 700,
+    "wdth" 75 100,
+    "GRAD" 1;
 }
 
-body {
-  color: var(--white);
-  font-size: var(--font-size, 10.5pt);
-  line-height: var(--font-lheight, 1.4);
-  text-rendering: optimizeLegibility;
-  font-kerning: normal;
-  text-wrap: pretty;
+@font-face {
+  font-family: "Martian Mono VF";
+  src: url("file:///Users/visualval/Library/Fonts/MartianMonoVF.ttf") format("truetype");
+  font-display: swap;
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  font-kerning: none;
+  font-variation-settings:
+    "wght" 400 700,
+    "wdth" 75 100,
+    "spacing" 0;
+}
 
+@font-face {
+  font-family: "Stack Sans Text";
+  src: url("file:///Users/visualval/Library/Fonts/StackSansText[wght].ttf") format("truetype");
+  font-display: swap;
+  font-weight: 300 700;
+}
+
+@font-face {
+  font-family: "Stack Sans Headline";
+  src: url("file:///Users/visualval/Library/Fonts/StackSansHeadline[wght].ttf") format("truetype");
+  font-display: swap;
+  font-weight: 300 700;
+}
+
+html,
+html:root {
+  --white: color-mix(in srgb, SteelBlue 16%, LightGrey);
+  --black: color-mix(in srgb, BlueViolet 16%, DimGrey);
+  --background: color-mix(in srgb, var(--black) 16%, Black);
+
+  /** Title ----**/
+  --font-heading-lheight: 0.5ch;
+  --font-heading-lspace: -0.02em;
+  --font-heading-size: 20px;
+  --font-heading-wdth: 87%;
+  --font-heading-wght: 500;
+  --font-heading-wspace: 0.1ch;
+  --font-heading-features: "wdth" var(--font-heading-wdth), "wght" var(--font-heading-wght);
+  --font-heading-variation: "dliga", "tnum";
+
+  /** Sans ----**/
+  --font-body-bold-lspace: 0.02em;
+  --font-body-bold: 700;
+  --font-body-lheight: 1.3;
+  --font-body-lspace: 0.01em;
+  --font-body-size: 10pt;
+  --font-body-wdth: 100%;
+  --font-body-wght: 400;
+  --font-body-wspace: 0.1ch;
+  --font-body-features: "dliga", "ss07", "ss08";
+  --font-body-variation: "wdth" var(--font-body-wdth), "wght" var(--font-body-wght);
+
+  /** Mono ----**/
+  --font-code-color: Salmon;
+  --font-code-lheight: inherit;
+  --font-code-lspace: -0.025em;
+  --font-code-size: 9pt;
+  /** 9pt or 7.5pt **/
+  --font-code-wdth: 100%;
+  --font-code-wght: 400;
+  --font-code-wspace: 0.05ch;
+  --font-code-features: "ss02", "ss03" 0, "ss05", "dliga", "zero", "kern" 0;
+  --font-code-variation: "wdth" var(--font-code-wdth), "wght" var(--font-code-wght), "spacing" 0;
+}
+
+html:root,
+html body {
+  --vscode-font-family: "SF Pro Text", SFProText-Regular, -apple-system, system-ui, sans-serif;
+  --vscode-editor-font-family: "Martian Mono VF", "SF Mono Ligatures", SFMonoLigatures-Regular, ui-monospace, monospace;
+  --markdown-font-family: "Stack Sans Text", var(--vscode-font-family);
+  --vscode-markdownAlert-note\.foreground: RoyalBlue;
+  --vscode-markdownAlert-tip\.foreground: LimeGreen;
+  --vscode-markdownAlert-important\.foreground: BlueViolet;
+  --vscode-markdownAlert-warning\.foreground: Gold;
+  --vscode-markdownAlert-caution\.foreground: HotPink;
+  /**---**/
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  --accent-color: Cyan;
+  --accent-fill: color-mix(in srgb, var(--accent-color) 6%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-color) 70%, transparent);
+  --secondary-text: color-mix(in srgb, PaleTurquoise 72%, transparent);
+  --separator-strong: color-mix(in srgb, currentColor 24%, transparent);
+  --separator: color-mix(in srgb, currentColor 16%, transparent);
+  --block-border: color-mix(in srgb, currentColor 8%, transparent);
+  --block-fill: color-mix(in srgb, currentColor 4%, transparent);
+  --mark-fill: color-mix(in srgb, DarkGoldenrod 40%, transparent);
   --fill-1: color-mix(in srgb, currentColor 3.5%, transparent);
   --fill-2: color-mix(in srgb, currentColor 6%, transparent);
   --fill-3: color-mix(in srgb, currentColor 12%, transparent);
-  --separator: color-mix(in srgb, currentColor 13%, transparent);
-  --separator-strong: color-mix(in srgb, currentColor 22%, transparent);
-  /* Code blocks and the table of contents share the same box style. */
-  --block-fill: color-mix(in srgb, currentColor 4%, transparent);
-  --block-border: color-mix(in srgb, currentColor 8%, transparent);
-  --secondary-text: color-mix(in srgb, currentColor 80%, transparent);
-  --accent-color: DarkTurquoise;
-  --accent-fill: color-mix(in srgb, var(--accent-color) 6%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent-color) 70%, transparent);
-  --mark-fill: rgba(255, 214, 10, 0.4);
-  --radius-small: 1.5pt;
-  --radius-medium: 6pt;
+  /**--**/
+  --shadow: 0.5pt 0.5pt 0 0.5pt color-mix(in srgb, black 16%, transparent);
+  --corner-shape: superellipse(1.25);
   --radius-large: 9pt;
-
-  font-family: var(--font-body, inherit);
-  font-weight: var(--font-body-wght, inherit);
-  font-variation-settings: var(--font-body-variation, inherit);
-  font-feature-settings: var(--font-body-features, inherit);
-  letter-spacing: var(--font-body-lspace, unset);
-  word-spacing: var(--font-body-wspace, unset);
+  --radius-medium: 7.5pt;
+  --radius-small: 3pt;
+  --gap-lg: 1.5rem;
+  --gap-sm: 0.5rem;
+  --gap-xs: 0.25rem;
+  --gap: 1rem;
 }
 
-body.app-style-dark {
-  --fill-1: color-mix(in srgb, currentColor 4.5%, transparent);
-  --fill-2: color-mix(in srgb, currentColor 7.5%, transparent);
-  --fill-3: color-mix(in srgb, currentColor 11%, transparent);
-  --separator: color-mix(in srgb, currentColor 15%, transparent);
-  --separator-strong: color-mix(in srgb, currentColor 26%, transparent);
-  --block-fill: color-mix(in srgb, currentColor 5.5%, transparent);
+html>body {
+  font-size: var(--font-body-size);
+  font-family: var(--markdown-font-family);
+  font-feature-settings: var(--font-body-features);
+  font-variation-settings: var(--font-body-variation);
+  font-stretch: var(--font-body-wdth);
+  font-weight: var(--font-body-wght);
+  letter-spacing: var(--font-body-lspace);
+  line-height: var(--font-body-lheight);
+  font-size-adjust: from-font;
+  font-synthesis: style;
+  font-variant-ligatures: common-ligatures contextual discretionary-ligatures;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--black), transparent 8%);
+  background: var(--white);
+  padding: var(--gap-lg) var(--gap);
+  shape-rendering: geometricPrecision;
+  text-rendering: optimizeLegibility;
+  word-spacing: var(--font-body-wspace);
+  -webkit-text-stroke: 0.5px color-mix(in srgb, var(--white) 1%, transparent);
+}
+
+body.app-style-dark,
+body.vscode-dark {
+  --accent-color: DarkCyan;
+  --accent-fill: color-mix(in srgb, var(--accent-color) 12%, transparent);
   --block-border: color-mix(in srgb, currentColor 9%, transparent);
-  --accent-fill: color-mix(in srgb, var(--accent-color) 10%, transparent);
-  --mark-fill: rgba(255, 214, 10, 0.28);
+  --separator-strong: color-mix(in srgb, currentColor 24%, transparent);
+  --separator: color-mix(in srgb, currentColor 16%, transparent);
+  --block-fill: color-mix(in srgb, currentColor 6%, transparent);
+  --mark-fill: color-mix(in srgb, GoldenRod 24%, transparent);
+  --fill-1: color-mix(in srgb, currentColor 4%, transparent);
+  --fill-2: color-mix(in srgb, currentColor 8%, transparent);
+  --fill-3: color-mix(in srgb, currentColor 12%, transparent);
+  --font-body-color: color-mix(in srgb, var(--white), transparent 16%);
+  color: var(--font-body-color);
+  background: color-mix(in srgb, var(--black) 16%, black);
+  text-shadow: var(--shadow);
 }
 
-/* Headings */
+::selection {
+  background: color-mix(in srgb, BlueViolet, transparent 50%);
+}
+
+/* Headings ---*/
 
 h1,
 h2,
@@ -106,74 +167,97 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--font-heading);
-  font-variation-settings: var(--font-heading-variation);
-  font-feature-settings: var(--font-heading-features);
-  margin: 1.6em 0 0.6em;
-  font-weight: var(--font-heading-wght);
-  line-height: 1.25;
-  letter-spacing: var(--font-heading-lspace);
-  word-spacing: var(--font-heading-wspace);
-  text-wrap: balance;
-  scroll-margin-top: 16px;
+  border-color: var(--secondary-text);
+  border-width: 1.5pt;
   color: var(--secondary-text);
-  border: none;
-  padding-bottom: 0;
+  font-family: "Martian Grotesk VF", var(--markdown-font-family);
+  font-feature-settings: var(--font-heading-features);
+  font-size: var(--font-heading-size);
+  font-stretch: var(--font-heading-wdth);
+  font-variation-settings: var(--font-heading-variation);
+  font-weight: var(--font-heading-wght);
+  letter-spacing: var(--font-heading-lspace);
+  line-height: var(--font-heading-lheight);
+  margin-block-end: var(--gap-xs);
+  margin-block-start: 0;
+  padding-block-end: var(--gap-sm);
+  padding-block-start: var(--gap-xs);
+  scroll-margin-top: var(--gap-lg);
+  text-wrap: pretty;
+  word-spacing: var(--font-heading-wspace);
+  text-shadow: var(--shadow);
 }
 
 h1 {
-  font-size: 1.9em;
-  line-height: 1.15;
+  font-size-adjust: 0.6;
 }
 
 h2 {
-  font-size: 1.45em;
+  font-size-adjust: 0.5;
 }
 
 h3 {
-  font-size: 1.2em;
+  font-size-adjust: 0.45;
 }
 
-h4 {
-  font-size: 1.05em;
-}
-
-h5 {
-  font-size: 1em;
+h4,
+h5,
+h6 {
+  font-size-adjust: 0.4;
+  letter-spacing: var(--font-body-lspace);
+  font-weight: var(--font-body-bold);
 }
 
 h6 {
-  font-size: 0.8em;
+  font-size-adjust: 0.325;
   text-transform: uppercase;
-  color: var(--secondary-text);
 }
 
-h1 + h2,
-h2 + h3,
-h3 + h4,
-h4 + h5,
-h5 + h6 {
-  margin-top: 0.8em;
+h1+h2,
+h2+h3,
+h3+h4,
+h4+h5,
+h5+h6 {
+  margin-top: var(--ga-sm);
 }
 
-body > :first-child,
-body > .toc:first-child + * {
+h1 code,
+h2 code,
+h3 code,
+h4 code {
+  font-size: 0.8em;
+  vertical-align: top;
+  font-weight: 600;
+  color: inherit;
+  border-radius: var(--radius-large);
+  baseline-shift: 1px;
+}
+
+body> :first-child,
+body>.toc:first-child+* {
   margin-top: 0;
 }
 
-/* Body text */
+/* Body text ---*/
 
 p {
-  margin: 0.85em 0;
+  margin: var(--gap) 0;
+  text-wrap: balance;
+  hyphens: manual;
+}
+
+p+p {
+  margin-block-start: var(--gap-lg);
 }
 
 a {
   color: var(--accent-color);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, var(--accent-color), transparent);
-  text-decoration-thickness: 1pt;
-  text-underline-offset: 0.175em;
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.125em;
   transition: text-decoration-color 0.15s;
+  text-decoration-style: solid;
 }
 
 a:hover {
@@ -187,8 +271,9 @@ a:not([href]):not([tabindex]) {
 
 b,
 strong {
-  color: white;
+  color: color-mix(in srgb, currentColor, HoneyDew);
   font-weight: var(--font-body-bold);
+  letter-spacing: var(--font-body-bold-lspace);
 }
 
 del {
@@ -198,7 +283,7 @@ del {
 mark {
   color: inherit;
   background-color: var(--mark-fill);
-  padding: 0.05em 0.2em;
+  padding: var(--gap-sm, 0.5rem) var(--gap-xs, 0.25rem);
   border-radius: var(--radius-small);
 }
 
@@ -243,39 +328,45 @@ img {
   border-style: none;
 }
 
-/* Lists */
+/* Lists ---*/
 
 ol,
 ul {
-  margin: 0.85em 0;
-  padding-left: 1.25em;
+  margin: 0 0 var(--gap);
 }
 
-li + li,
-li > ul,
-li > ol {
-  margin-top: 0.5em;
+li+li,
+li>ul,
+li>ol {
+  margin-block-start: var(--gap-xs);
+  margin-block-end: var(--gap-xs);
 }
 
-li > ul,
-li > ol {
-  margin-bottom: 0;
+li>ul,
+li>ol {
+  margin-block-end: 0;
 }
 
-li > p {
-  margin: 0.5em 0;
-}
 
 li::marker {
   color: var(--secondary-text);
 }
 
-ol > li::marker {
+ol>li::marker {
   font-variant-numeric: tabular-nums;
 }
 
-ul > li::marker {
+ul>li::marker {
   list-style: dot;
+}
+
+li {
+  color: var(--font-body-color);
+}
+
+li>p {
+  margin: var(--gap-xs) 0;
+  text-wrap: wrap;
 }
 
 :is(dir, menu, ol, ul) ul {
@@ -283,42 +374,115 @@ ul > li::marker {
   color: var(--secondary-text);
 }
 
-.task-list-item input[type='checkbox'] {
+/*
+.task-list-item input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
   font: inherit;
-  /* WebKit gives disabled inputs a fixed gray. */
+  /* WebKit gives disabled inputs a fixed gray. *\
   color: inherit;
   position: relative;
   display: inline-block;
   box-sizing: border-box;
-  width: 1em;
-  height: 1em;
-  margin-block: 0;
-  margin-inline: -1.5em 0.25em;
-  /* Center the box on the capital letters of the text. */
-  vertical-align: calc((1cap - 1em) / 2);
-  border: 1.5px solid var(--separator-strong);
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: 0.5ch;
+  margin-block-end: -0.25em;
+  margin-inline-end: 0.125em;
+  /* Center the box on the capital letters of the text. *\
+  vertical-align: -0.125ex;
+  border: 1pt solid var(--separator-strong);
   border-radius: var(--radius-small);
+  corner-shape: var(--corner-shape);
   background-color: var(--fill-1);
 }
 
-.task-list-item input[type='checkbox']:checked {
+.task-list-item input[type="checkbox"]:checked {
   border-color: var(--accent-line);
   background-color: var(--accent-fill);
 }
 
-.task-list-item input[type='checkbox']:checked::after {
-  content: '';
+.task-list-item input[type="checkbox"]:checked::after {
+  content: "";
   position: absolute;
-  inset: 0;
   margin: auto;
-  width: 0.65em;
-  height: 0.65em;
+  left: calc(100% - 2pt);
+  bottom: calc(100% - 2pt);
+  inset: -2pt;
+  width: auto;
+  height: 100%;
+  max-height: 1rem;
+  stroke-width: 1.5pt;
+  stroke-miterlimit: 8;
+  stroke-linejoin: miter;
+  stroke-linecap: square;
   background-color: var(--accent-color);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='transparent' stroke='currentColor' stroke-width='1.5pt' stroke-linecap='miter' stroke-linejoin='square'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='transparent' stroke='currentColor' stroke-width='1.5pt' stroke-linecap='miter' stroke-linejoin='square'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+
+.task-list-item input[type="checkbox"]:hover {
+  cursor: pointer;
+}
+
+.task-list-item input[type="checkbox"]::marker {
+  color: transparent;
+}
+*/
+
+.task-list-item {
+  --accent-color: DarkCyan;
+  --accent-line: color-mix(in srgb, var(--background) 48%, var(--white));
+  --accent-fill: color-mix(in srgb, var(--background) 48%, var(--black));
+  list-style: none;
+  position: relative;
+}
+
+.task-list-item input[type="checkbox"]::after {
+  position: absolute;
+  content: '';
+  height: 100%;
+  width: auto;
+  max-height: 1.125rem;
+  max-width: 1.125rem;
+  background-color: var(--accent-fill);
+  border-radius: var(--radius-small);
+  corner-shape: var(--corner-shape);
+  shape-outside: border-box;
+  outline-offset: -1pt;
+  outline: 1pt solid var(--background);
+  border: 1pt solid var(--accent-fill);
+  color: var(--accent-color);
+  inset: 1pt;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1pt var(--accent-line);
+}
+
+.task-list-item:hover input[type="checkbox"]::after {
+  outline: 1pt solid color-mix(in srgb, currentColor, var(--black));
+  background: solid color-mix(in srgb, currentColor, var(--background));
+}
+
+.task-list-item input[type="checkbox"]:checked::after {
+  content: '✘';
+}
+
+.task-list-item input[type="checkbox"] {
+  color: inherit;
+  box-sizing: border-box;
+  accent-color: SeaGreen;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: middle;
+}
+
+/* dim completed items */
+.task-list-item:has(input:checked) input {
+  opacity: 1;
+  text-decoration: line-through;
+}
+
 
 dl {
   margin: 0.85em 0;
@@ -327,13 +491,14 @@ dl {
 dt {
   margin-top: 0.8em;
   font-weight: var(--font-body-bold);
+  letter-spacing: var(--font-body-bold-lspace);
 }
 
 dd {
   margin: 0.2em 0 0 1.25em;
 }
 
-/* Block quotes */
+/* Block quotes ---*/
 
 blockquote {
   /* Keep borders and backgrounds from running under the table of contents at the side. */
@@ -343,24 +508,24 @@ blockquote {
   border-left: 3px solid var(--accent-line);
   border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
   background-color: var(--accent-fill);
-  corner-shape: var(--corner-shape);
+  corner-shape: var(--corner-shape, squircle);
 }
 
-blockquote > :first-child {
+blockquote> :first-child {
   margin-top: 0;
 }
 
-blockquote > :last-child {
+blockquote> :last-child {
   margin-bottom: 0;
 }
 
-/* Alerts */
+/* Alerts ---*/
 
 .markdown-alert {
   margin: 1.2em 0;
   padding: 0.85em 1em;
   border-left-width: 3px;
-  corner-shape: var(--corner-shape);
+  corner-shape: var(--corner-shape, squircle);
   border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
   background-color: color-mix(in srgb, var(--alert-color, currentColor) 6%, transparent);
 }
@@ -369,31 +534,73 @@ body.app-style-dark .markdown-alert {
   background-color: color-mix(in srgb, var(--alert-color, currentColor) 10%, transparent);
 }
 
-.markdown-alert > :not(:first-child) {
+.markdown-alert> :not(:first-child) {
   margin-top: 0.625em;
 }
 
-/* Code */
+/* Code ---*/
+
+code {
+  corner-shape: var(--corner-shape, squircle);
+  padding: calc(1ex * 0.2) calc(1ex * 0.6) calc(1ex * 0.4);
+  border-radius: var(--radius-small);
+  background-color: var(--fill-3);
+  line-height: inherit;
+  vertical-align: text-top;
+  outline-offset: -1pt;
+  outline: 1pt solid color-mix(in srgb, currentColor, transparent 96%);
+  box-shadow: var(--shadow);
+  text-shadow: 1pt 1pt 0 color-mix(in srgb, currentColor 16%, black);
+  border: 0 solid transparent;
+}
 
 pre,
 code,
 samp {
-  font-family: var(--font-code);
-  font-variation-settings: var(--font-code-variation);
+  font-family: var(--vscode-editor-font-family);
   font-feature-settings: var(--font-code-features);
+  font-size: var(--font-code-size);
+  font-stretch: var(--font-code-wdth);
+  font-variation-settings: var(--font-code-variation);
   font-weight: var(--font-code-wght);
+  font-kerning: none;
+  line-height: var(--font-code-lheight);
   letter-spacing: var(--font-code-lspace);
   word-spacing: var(--font-code-wspace);
+  color: var(--font-code-color);
 }
 
-code {
-  font-size: 0.875rem;
-  padding: 0.12em 0.4em;
-  border-radius: var(--radius-small);
-  background-color: var(--fill-3);
+pre:has(code) {
+  display: flow-root;
+  background: var(--fill-1);
+  border-radius: var(--radius-large) !important;
+  border: solid 0.5pt transparent;
+  box-shadow: var(--shadow);
+  corner-shape: var(--corner-shape, squircle);
+  outline: solid 1.5pt var(--fill-1);
+  outline-offset: -1pt;
+  padding: var(--gap);
 }
 
-a > code {
+pre>code {
+  background: transparent;
+  border: 0 none transparent;
+  box-shadow: none;
+  font-family: var(--vscode-editor-font-family);
+  line-height: inherit;
+  outline: none;
+  padding: 0;
+}
+
+pre>code span {
+  display: inline;
+  line-height: 88%;
+  outline: none;
+  box-shadow: none;
+  border: none;
+}
+
+a>code {
   color: inherit;
 }
 
@@ -408,35 +615,6 @@ kbd {
   border-bottom-width: 2px;
   border-radius: var(--radius-small);
   background-color: var(--fill-1);
-}
-
-pre,
-pre:not(.hljs),
-pre.hljs code > div {
-  margin: 1em 0;
-  padding: 0.75rem;
-  overflow: auto;
-  font-size: 0.875em;
-  line-height: var(--font-code-lheight);
-  corner-shape: var(--corner-shape);
-  border-radius: var(--radius-large);
-  background-color: var(--block-fill);
-  box-shadow: inset 0 0 0 0.5pt var(--block-fill);
-  border: solid 1px var(--block-border);
-  outline: solid 1pt var(--black);
-  clip-path: stroke-box;
-}
-
-.codehilite {
-  border-radius: var(--radius-large);
-}
-
-pre code {
-  padding: 0;
-  font-size: inherit;
-  line-height: inherit;
-  background: none;
-  border-radius: 0;
 }
 
 .codehilite .hll {
@@ -455,44 +633,83 @@ pre code {
 /* Tables */
 
 table {
-  display: block;
-  width: max-content;
-  max-width: 100%;
-  margin: 1.2em 0;
-  overflow: auto;
+  background: color-mix(in srgb, var(--black) 8%, var(--background));
+  border-radius: var(--radius-medium);
+  border-color: transparent;
   border-spacing: 0;
   border-collapse: separate;
-  outline: solid 1pt var(--black);
+  border-style: solid;
+  border-width: 1pt;
+  box-shadow: 0 0 0 1pt var(--background);
+  color: var(--secondary-text);
+  corner-shape: var(--corner-shape, squircle);
+  display: block;
   font-variant-numeric: tabular-nums;
-  corner-shape: var(--corner-shape);
-  border: 1pt solid var(--block-border);
-  border-radius: var(--radius-medium);
+  margin: var(--gap-lg) 0;
+  max-width: 100%;
+  outline-offset: -1pt;
+  outline: solid 1pt var(--background);
+  overflow: auto;
+  width: max-content;
+  max-width: calc(100% - 2pt);
 }
 
 table td,
 table th,
 .vscode-dark th {
-  padding: 0.5em 0.9em;
-  border-bottom: 1px solid var(--separator);
-  border-color: var(--fill-2);
+  padding: var(--gap) var(--gap-sm);
+  border-color: var(--fill-3) !important;
+  border-width: 1pt;
 }
 
-table th + th,
-table td + td {
-  border-left: 1px solid var(--fill-3);
+thead {
+  background: color-mix(in srgb, var(--black) 8%, var(--background));
+  text-shadow: var(--shadow);
+}
+
+thead>tr:first-child th:first-child {
+  border-top-left-radius: var(--radius-small);
+
+}
+
+thead>tr:last-child th:last-child {
+  border-top-right-radius: var(--radius-small);
+}
+
+tbody>tr:last-child th:first-child {
+  border-bottom-left-radius: var(--radius-small);
+}
+
+tbody>tr:first-child th:last-child {
+  border-bottom-right-radius: var(--radius-small);
+}
+
+table th+th,
+table td+td {
+  border-inline-start: 1pt solid var(--fill-1);
 }
 
 table th {
-  font-weight: var(--font-body-bold);
+  line-height: var(--font-heading-lheight);
+  letter-spacing: 0.025ch;
+  font-weight: 500;
+  font-stretch: 75%;
+  font-family: "Martian Grotesk VF", var(--markdown-font-family);
+  color: currentColor;
   background-color: var(--fill-2);
 }
 
+table td {
+  color: var(--white);
+}
+
 table tbody tr:last-child td {
-  border-bottom: 0;
+  border-block-end-color: transparent;
 }
 
 table tbody tr:hover {
-  background-color: var(--fill-1);
+  background: var(--fill-1);
+
 }
 
 /* Footnotes */
@@ -503,7 +720,7 @@ table tbody tr:hover {
   color: var(--secondary-text);
 }
 
-.footnote > hr {
+.footnote>hr {
   margin: 0 0 1em;
 }
 
@@ -527,22 +744,23 @@ details {
 
 summary {
   font-weight: var(--font-body-bold);
+  letter-spacing: var(--font-body-bold-lspace);
   cursor: default;
 }
 
-details[open] > summary {
+details[open]>summary {
   margin-bottom: 0.5em;
 }
 
 /* Math and diagrams */
 
-mjx-container[display='true'] {
+mjx-container[display="true"] {
   overflow-x: auto;
   overflow-y: hidden;
 }
 
 .mermaid {
-  margin: 1.2em 0;
+  margin: 0.85em 0;
 }
 
 /* Table of contents */
@@ -578,8 +796,8 @@ mjx-container[display='true'] {
   list-style: none;
 }
 
-.toc li + li,
-.toc li > ul {
+.toc li+li,
+.toc li>ul {
   margin-top: 1px;
 }
 
@@ -597,8 +815,9 @@ mjx-container[display='true'] {
   background-color: var(--fill-2);
 }
 
-.toc > ul > li > a {
+.toc>ul>li>a {
   font-weight: var(--font-body-bold);
+  letter-spacing: var(--font-body-bold-lspace);
 }
 
 .toc ul ul a {
