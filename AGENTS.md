@@ -34,6 +34,7 @@ app/                    Python project (run all Python commands from here)
 ├── scripts/            prompthub-update.zsh, diagnose.sh, manage-keys.py, prompthub-start/kill.zsh, test.sh
 └── pyproject.toml      pytest/ruff/mypy config; deps in requirements.txt
 mcps/                   Node stdio bridge (prompthub-bridge.js) + npm-installed MCP servers
+rag/                    On-demand Qwen retrieval + Ornith maintenance MCP/CLI package
 docs/                   glossary, architecture/ (ADRs), api/ (openapi.yaml), modules/, features/,
                         guides/ (3 user references), agent-guides/, wiki/, notes/
 ```
@@ -133,7 +134,6 @@ Persistent state lives under `~/.prompthub/` (`DATA_DIR`): `cache.db`, `activity
 | `docs/architecture/` | ADRs and design docs |
 | `docs/api/` | OpenAPI spec, integration examples |
 | `docs/agent-guides/` | Short agent-facing references (project map, build/test/verify, config locations, MCP routing) |
-| `docs/wiki/` | LLM-maintained knowledge wiki (`/wiki-*` commands) |
 | `docs/notes/` | Working notes, research, plans; not authoritative |
 
 ### Post-implementation doc queue

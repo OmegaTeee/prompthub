@@ -9,6 +9,30 @@ Reference for what PromptHub does once it is running. Setup is in [getting-start
 - [OpenAI-compatible API](#openai-compatible-api)
 - [Progressive tool disclosure](#progressive-tool-disclosure)
 - [Privacy levels and cloud fallback](#privacy-levels-and-cloud-fallback)
+- [Repository RAG and Ornith proposals](#repository-rag-and-ornith-proposals)
+
+## Repository RAG and Ornith proposals
+
+The optional `qwenstack-rag` MCP server indexes eligible Git-tracked PromptHub
+source, configuration, and current documentation. It uses
+`Qwen3-Embedding-0.6B` for dense retrieval, `Qwen3-Reranker-0.6B` to select the
+best excerpts, and the local `ornith-1.5-9b` LM Studio alias for grounded
+answers and patch proposals.
+
+The server is off by default. Start it through PromptHub's server controls, then
+use `rag_search`, `rag_ask`, `rag_sync`, `rag_status`, or
+`rag_propose_change`. Search and answers include repository path and line
+citations. Synchronization changes only the rebuildable index under
+`~/.prompthub/rag/`.
+
+Ornith cannot apply code through MCP. Proposals are stored outside Git, limited
+to `rag/**`, and must be reviewed before running the digest-gated
+`ragctl apply <id> --digest <sha256>` command. The command checks the Git base,
+target cleanliness, symlinks, path traversal, binary patches, and
+`git apply --check`; it never commits.
+
+See the [RAG model stack reference](../models/rag.md) for model roles, MCP tools,
+runtime configuration, and the proposal review workflow.
 
 ## Prompt enhancement
 
@@ -67,7 +91,7 @@ Rules live in `app/configs/enhancement-rules.json`, which is the source of truth
 ```json
 "claude-code": {
   "enabled": true,
-  "model": "qwen3-4b-instruct-2507",
+  "model": "qwen3.5-4b-distill",
   "model_profile": "coder",
   "system_prompt": "...",
   "temperature": 0.2,
@@ -86,7 +110,10 @@ A top-level `model_profiles` map defines named bundles (`daemon`, `coder`, `inst
 curl http://localhost:9090/clients/claude-code/model-profile   # {model_profile, resolved_model, source}
 ```
 
-Use an instruct model for rewriting. The thinking model (`LLM_ORCHESTRATOR_MODEL`) is for [`/llm/orchestrate`](#orchestrator) only; thinking models emit reasoning tokens and need a larger `max_tokens`. Very small models (sub-1B) tend to echo or truncate input.
+Use a compact instruction-tuned or distilled model for rewriting. The
+orchestrator can share the locally loaded `qwen3.5-4b-distill` alias; its output
+budget remains separate from enhancement. Very small models (sub-1B) tend to
+echo or truncate input.
 
 ### System prompt phrasing
 
@@ -124,7 +151,10 @@ Run a short set of real prompts through the curl above after each rule change; r
 
 ## Orchestrator
 
-A thinking model (`LLM_ORCHESTRATOR_MODEL`, default `qwen3-4b-thinking-2507`) classifies the prompt's intent, suggests tools, and annotates the prompt before enhancement. It is also callable on its own, which is useful for debugging routing:
+A reasoning-capable model (`LLM_ORCHESTRATOR_MODEL`, default
+`qwen3.5-4b-distill`) classifies the prompt's intent, suggests tools, and
+annotates the prompt before enhancement. It is also callable on its own, which
+is useful for debugging routing:
 
 ```bash
 curl -s -X POST http://localhost:9090/llm/orchestrate \
@@ -181,7 +211,7 @@ Search is scoped to the caller's client ID, taken from the `X-Client-ID` header 
 curl -s http://localhost:9090/v1/chat/completions \
   -H "Authorization: Bearer sk-prompthub-<client>-001" \
   -H "Content-Type: application/json" \
-  -d '{"model": "qwen3-4b-instruct-2507", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "qwen3.5-4b-distill", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 - Token management is in [getting-started.md](getting-started.md#api-tokens). The key's `client_name` selects rules; `enhance: true` enhances the last user message before it is sent to the model.
