@@ -48,8 +48,8 @@ All settings come from `app/.env` (see `app/.env.example` for the full annotated
 | --- | --- | --- |
 | `HOST` / `PORT` | `0.0.0.0` / `9090` | Router bind address. Use `127.0.0.1` to reject LAN traffic |
 | `LLM_HOST` / `LLM_PORT` | `localhost` / `1234` | Local LLM server (LM Studio or any OpenAI-compatible server, including Ollama) |
-| `LLM_MODEL` | `qwen3-4b-instruct-2507` | Code-level default enhancement model; per-client models come from `enhancement-rules.json` |
-| `LLM_ORCHESTRATOR_MODEL` | `qwen3-4b-thinking-2507` | Orchestrator model |
+| `LLM_MODEL` | `qwen3.5-4b-distill` | Code-level default enhancement model; per-client models come from `enhancement-rules.json` |
+| `LLM_ORCHESTRATOR_MODEL` | `qwen3.5-4b-distill` | Orchestrator model |
 | `LLM_TIMEOUT` | `120` | LLM request timeout, seconds |
 | `DATA_DIR` | `~/.prompthub` | Databases, audit log, checksums |
 | `CACHE_MAX_SIZE` / `CACHE_PERSISTENT` | `1000` / `true` | L1 size; L2 SQLite write-through |

@@ -13,7 +13,6 @@ The rest of this file is Claude Code–specific. The active tool setup and the r
 - **Plugins:** `superpowers`, `code-review`, `code-simplifier`, `github`. Plugins that don't serve this codebase are switched off in `.claude/settings.json`.
 - **Project skill:** `hypothesis` (property-based tests for `app/tests`).
 - **Project agents:** `code-docs` and `user-manual` (doc queue steps 2 and 3).
-- **Commands:** `/wiki-add`, `/wiki-find`, `/wiki-lint`, `/wiki-log` for `docs/wiki/`.
 
 ## Doc queue: active directive
 

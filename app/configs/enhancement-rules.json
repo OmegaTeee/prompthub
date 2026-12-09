@@ -9,13 +9,13 @@
   },
   "model_profiles": {
     "daemon": {
-      "model": "phi-4-mini-instruct"
+      "model": "lfm2"
     },
     "coder": {
-      "model": "phi-4-mini-reasoning"
+      "model": "qwopus"
     },
     "instruct": {
-      "model": "phi-4-mini-instruct"
+      "model": "ornith"
     }
   },
   "clients": {
