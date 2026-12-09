@@ -11,8 +11,8 @@ ADR-008 introduced a pre-enhancement classification layer to route prompts throu
 > for audit/history; review `docs/architecture/ADR-008-task-specific-models.md`
 > for the active model mappings before making substitutions.
 
-Quick reference (current): enhancement model = `qwen3-4b-instruct-2507`; the
-orchestrator (thinking) model = `qwen3-4b-thinking-2507`. When editing this ADR
+Quick reference (current): the code-level enhancement fallback and orchestrator
+model both use `qwen3.5-4b-distill`. When editing this ADR
 for clarity, prefer leaving historical tokens intact and adding a short
 parenthetical mapping to the current models above.
 
@@ -28,25 +28,29 @@ The orchestrator sits upstream of enhancement and must operate under strict cons
 
 ## Decision
 
-### 1. Dedicated reasoning model
+### 1. Dedicated reasoning role
 
-> **Current model:** `qwen3-4b-thinking-2507` (updated from qwen3:14b (now qwen3-4b-thinking-2507) — see [ADR-008](ADR-008-task-specific-models.md))
+> **Current model:** `qwen3.5-4b-distill` — see
+> [ADR-008](ADR-008-task-specific-models.md).
 
-Use a separate thinking-variant model for intent classification rather than reusing the enhancement model:
+Use the reasoning-capable local alias for intent classification. Enhancement
+rules may reuse the same alias or select another model:
 
 ```
 incoming prompt
-    → OrchestratorAgent.process()   (qwen3-4b-thinking-2507, 2.5s hard ceiling)
+    → OrchestratorAgent.process()   (qwen3.5-4b-distill, 2.5s hard ceiling)
     → OrchestratorResult            (intent, tools, annotated prompt)
-    → EnhancementService.enhance()  (qwen3-4b-instruct-2507)
+    → EnhancementService.enhance()  (model resolved from client rules)
     → downstream client
 ```
 
-The thinking model was chosen because:
+The distilled model was chosen because:
 - Strong structured output (JSON) with low temperature (0.1)
 - Native `<think>` block support (stripped before parsing) for chain-of-thought reasoning
-- Same parameter class as the enhancement model, so LM Studio keeps both loaded (~5 GB total)
-- Thinking variant provides better classification accuracy than the instruct variant
+- The same local alias can serve enhancement and orchestration without keeping a
+  second 4B model resident
+- It provides reasoning behavior while remaining small enough for the 2.5-second
+  orchestration budget when warm
 
 ### 2. Strict 2.5-second timeout with fail-safe pass-through
 
@@ -133,7 +137,8 @@ When the LLM server is unavailable, the agent re-probes at most once every 10 se
 
 ### Why not classify within the enhancement prompt?
 - Adds latency to every enhancement request (even trivial ones)
-- Classification and rewriting are different tasks — a thinking model classifies better than an instruct model
+- Classification and rewriting are separate roles with independent prompts,
+  sampling, token limits, and caches even when they share a model alias
 - Orchestrator results cache independently, so repeated similar prompts skip classification entirely
 
 ### Why in-process cache instead of SQLite?
@@ -143,7 +148,7 @@ When the LLM server is unavailable, the agent re-probes at most once every 10 se
 - No persistence needed — cold restarts just rebuild the cache organically
 
 ### Why 2.5 seconds and not shorter?
-- `qwen3-4b-thinking-2507` typically responds in 0.8–1.5s when warm
+- `qwen3.5-4b-distill` is expected to stay within the orchestration budget when warm
 - Cold model load can take 5–10s, but the circuit breaker handles repeated cold-start failures
 - 2.5s is short enough to be imperceptible in the overall enhancement pipeline (which has 120s httpx + 180s middleware timeouts)
 - Shorter timeouts (e.g., 1s) would cause frequent pass-throughs even on warm models under load
@@ -163,7 +168,7 @@ When the LLM server is unavailable, the agent re-probes at most once every 10 se
 - Independent circuit breaker prevents cascading failures from LLM server outages
 
 ### Negative
-- Additional model to keep loaded (`qwen3-4b-thinking-2507`)
+- The shared alias can still contend with models selected by enhancement profiles
 - In-process cache is lost on restart (acceptable — rebuilds quickly)
 - LLM output is inherently non-deterministic — JSON parsing must handle malformed responses defensively
 - Health probe cooldown means recovery from LLM server restarts takes up to 10s
@@ -180,7 +185,7 @@ When the LLM server is unavailable, the agent re-probes at most once every 10 se
 ### Configuration Constants (agent.py)
 | Constant | Value | Purpose |
 |----------|-------|---------|
-| `MODEL` | `qwen3-4b-thinking-2507` | Classification model (updated from qwen3:14b (now qwen3-4b-thinking-2507)) |
+| `LLM_ORCHESTRATOR_MODEL` | `qwen3.5-4b-distill` | Classification model passed to the agent through settings |
 | `TIMEOUT_SECONDS` | `2.5` | Hard ceiling for `asyncio.wait_for` |
 | `MAX_TOKENS` | `300` | Keep JSON responses tight |
 | `TEMPERATURE` | `0.1` | Low randomness for reliable structured output |

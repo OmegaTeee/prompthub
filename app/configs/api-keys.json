@@ -35,6 +35,11 @@
       "description": "ComfyUI",
       "enhance": false
     },
+    "sk-prompthub-rag-maintainer-001": {
+      "client_name": "rag-maintainer",
+      "description": "Local QwenStack-RAG Ornith maintainer",
+      "enhance": false
+    },
     "sk-prompthub-default-001": {
       "client_name": "default",
       "description": "Default key for testing and enhancement",

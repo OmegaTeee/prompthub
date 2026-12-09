@@ -9,6 +9,11 @@
       "client_name": "readonly",
       "description": "Read-only style key for integration tests",
       "enhance": false
+    },
+    "sk-prompthub-rag-maintainer-001": {
+      "client_name": "rag-maintainer",
+      "description": "Local RAG client; copy the same token to Keychain",
+      "enhance": false
     }
   }
 }

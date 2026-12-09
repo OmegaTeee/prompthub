@@ -1,5 +1,5 @@
 # Core dependencies
-fastapi>=0.109.0
+fastapi>=0.165.0
 uvicorn[standard]>=0.27.0
 httpx>=0.28.1
 pydantic>=2.14.4
@@ -10,7 +10,7 @@ python-multipart>=0.0.6
 # Development tools
 pytest>=7.4.0
 pytest-asyncio>=1.4.0
-pytest-cov>=4.1.0
+pytest-cov>=7.1.0
 ruff>=0.16.2
 mypy>=1.8.0
 
@@ -24,7 +24,7 @@ structlog>=25.0.0
 aiosqlite>=0.22.1
 
 # Markdown rendering for dashboard guides
-markdown2>=2.4.0
+markdown2>=2.5.5
 
 # Metrics (used by enhancement middleware)
 prometheus_client>=0.20.0
