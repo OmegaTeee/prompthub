@@ -45,10 +45,10 @@ class Settings(BaseSettings):
     # The LLM_* prefix is backend-agnostic — works for either Ollama or
     # LM Studio. Older OLLAMA_* aliases were retired on 2026-06-01.
     llm_host: str = "localhost"
-    llm_port: int = 1234
-    llm_model: str = "qwen3.5-4b-distill"
+    llm_port: int = 18080
+    llm_model: str = "lfm2"
     llm_timeout: int = 120
-    llm_orchestrator_model: str = "qwen3.5-4b-distill"
+    llm_orchestrator_model: str = "lfm2"
     llm_api_key: str | None = Field(
         default=None,
         # LM_API_TOKEN is LM Studio's official env-var name (not legacy);
@@ -107,9 +107,7 @@ class Settings(BaseSettings):
     def model_post_init(self, __context: object) -> None:
         if not self.workspace_root:
             # Auto-detect: settings.py -> config/ -> router/ -> app/ -> workspace root
-            self.workspace_root = str(
-                Path(__file__).resolve().parents[3]
-            )
+            self.workspace_root = str(Path(__file__).resolve().parents[3])
 
         # Resolve data_dir — persistent user data (cache, logs, memory)
         if not self.data_dir:
