@@ -136,14 +136,17 @@ Which model is used where is configured, not hardcoded. Read these instead of th
 | Enhancement default (code-level safety net) | `LLM_MODEL` in `app/.env`, default in `app/router/config/settings.py` |
 | Named bundles: `daemon`, `coder`, `instruct` | `model_profiles` in `app/configs/enhancement-rules.json` |
 | Per-client choice | `model_profile` or `model` on the client's rule |
-| Orchestrator | `LLM_ORCHESTRATOR_MODEL` (a thinking model) |
+| Orchestrator | `LLM_ORCHESTRATOR_MODEL` (a reasoning-capable model) |
 
-Current profile mapping: `daemon` uses a 4B instruct model, `coder` a 9B coder model (used by `vscode`, `claude-code`, `codex`), `instruct` an 8B instruct model. Rationale: [ADR-008](../architecture/ADR-008-task-specific-models.md).
+Current profile mapping: `daemon` and `instruct` use
+`phi-4-mini-instruct`; `coder` uses `phi-4-mini-reasoning`. Client-level
+`model` values can override those profiles. Rationale:
+[ADR-008](../architecture/ADR-008-task-specific-models.md).
 
 Guidance for choosing models:
 
 - **Rewriter**: small instruct model (about 4B). Fast, deterministic at low temperature, no reasoning tokens. Models under 1B often echo or truncate input.
-- **Orchestrator**: a thinking model of similar size; it classifies, so latency matters more than depth.
+- **Orchestrator**: a reasoning-capable model of similar size; it classifies, so latency matters more than depth. The default shares `qwen3.5-4b-distill` with the code-level enhancement fallback.
 - **Coder profile**: use a larger coder model only for clients where rewrite quality on code prompts matters and you have the memory for it.
 - **Memory**: on a 16 GB machine keep enhancement and orchestrator models at about 4B and load one at a time; 32 GB or more can hold a 9B coder plus the 4B models.
 - Keep one LM Studio server for everything; models load on first request, so the first call after a cold start is slow. Keep models loaded with LM Studio's keep-alive setting (the router assumes about 5 minutes).
@@ -162,6 +165,39 @@ lms server start             # start the API server
 After changing models, run `curl http://localhost:9090/clients/<name>/model-profile` and one `POST /llm/enhance` request to confirm the resolved model responds.
 
 ## Advanced configuration
+
+### QwenStack-RAG
+
+For the complete model architecture, configuration variables, tool behavior,
+and safety boundaries, see the [RAG model stack reference](../models/rag.md).
+
+Install the isolated environment and register its local PromptHub token:
+
+```bash
+python3 -m venv rag/.venv
+rag/.venv/bin/pip install -e rag
+cd app && python scripts/manage-keys.py set rag_maintainer_api_key
+# Enter: sk-prompthub-rag-maintainer-001
+```
+
+The server is intentionally on demand because its embedding and reranker models
+consume substantial memory. Start it with PromptHub's `prompthub_start_server`
+tool or `POST /servers/qwenstack-rag/start`. The first sync downloads missing
+Qwen models through the Hugging Face cache. Models may be prefetched with
+`hf cache download Qwen/Qwen3-Embedding-0.6B` and
+`hf cache download Qwen/Qwen3-Reranker-0.6B`.
+
+`rag_ask` and `rag_propose_change` ensure Ornith is loaded with the
+`ornith-1.5-9b` identifier, 8,192-token context, two parallel slots, and 0.75
+GPU offload. `rag_search` and `rag_sync` do not load Ornith.
+
+```bash
+rag/.venv/bin/ragctl status
+rag/.venv/bin/ragctl sync
+rag/.venv/bin/ragctl models ensure
+rag/.venv/bin/ragctl proposal show <id>
+rag/.venv/bin/ragctl apply <id> --digest <sha256>
+```
 
 ### Adding or changing MCP servers
 

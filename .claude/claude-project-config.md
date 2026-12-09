@@ -46,7 +46,6 @@ User-scope plugins (output style, headroom, input-router) are personal preferenc
 | `.claude/skills/hypothesis/` | Property-based testing guidance for pytest. |
 | `.claude/agents/code-docs.md` | Doc queue step 2: docstrings, type hints, comments. |
 | `.claude/agents/user-manual.md` | Doc queue step 3: updates one of the three guide files. |
-| `.claude/commands/wiki-*.md` | `docs/wiki/` maintenance. |
 
 Removed: the eight symlinked skills that pointed into `~/Library/Application Support/CherryStudio/…`. They were machine-specific, and they were either off-topic (`docs-review` is a Metabase style guide; `agentic-workflows` is for gh-aw) or duplicated superpowers and plugin skills (`writing-plans`, `skill-creator`, `code-reviewer`, `pr-creator`, `requirements-gathering`, `find-skills`). The `serena` skill was also removed because tokensave is the mandated navigation tool. `.claude/steering/` was folded into `AGENTS.md`.
 
