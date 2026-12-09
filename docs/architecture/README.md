@@ -130,8 +130,8 @@ The current model split is:
 
 | Role | Model | Purpose |
 |---|---|---|
-| Enhancement | `qwen3-4b-instruct-2507` | Fast prompt rewriting |
-| Orchestrator | `qwen3-4b-thinking-2507` | Intent classification and tool hints |
+| Enhancement fallback | `qwen3.5-4b-distill` | Code-level safety net when no rule selects a model |
+| Orchestrator | `qwen3.5-4b-distill` | Intent classification and tool hints |
 
 See [ADR-008](ADR-008-task-specific-models.md) and
 [ADR-009](ADR-009-orchestrator-agent.md) for the full rationale.

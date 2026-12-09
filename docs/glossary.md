@@ -54,14 +54,14 @@ optional `model_profile` and `tool_profile` keys (defined below).
 ### Model profile
 
 A named bundle in the top-level `model_profiles` map of
-`enhancement-rules.json` (currently `daemon`, `coder`, `claude_feel`). A
+`enhancement-rules.json` (currently `daemon`, `coder`, `instruct`). A
 client opts in by setting `"model_profile": "<name>"` on its rule; the
 EnhancementService resolves the name to the profile's `model` at rule-load
 time, overriding any explicit `model` field on the rule. Unknown profile
 names fall back to the rule's `model` and surface as `source:
-profile_missing` from `GET /clients/{name}/model-profile`. The daemon
-default stays `qwen3-4b-instruct-2507` regardless of which profiles exist —
-profiles are opt-in, not a global flip.
+profile_missing` from `GET /clients/{name}/model-profile`. The configured
+default rule currently uses `phi-4-mini-instruct`; the code-level fallback is
+`qwen3.5-4b-distill`.
 
 ### Privacy level
 
@@ -166,11 +166,11 @@ A knowledge file (`{name}-llm.txt`) in a client's directory providing project co
 
 ### LM Studio
 
-The local model server running on `localhost:1234`. Provides an OpenAI-compatible API. Hosts the enhancement model (`qwen3-4b-instruct-2507`) and the orchestrator model (`qwen3-4b-thinking-2507`).
+The local model server running on `localhost:1234`. Provides an OpenAI-compatible API. The router's code-level enhancement and orchestrator defaults share the `qwen3.5-4b-distill` alias; client rules may select other local models.
 
 ### Orchestrator
 
-The intent classification agent (`app/router/orchestrator/`) that analyzes prompts before enhancement. Uses the thinking model variant for chain-of-thought reasoning. Classifies intent, suggests tools, and annotates prompts. See ADR-009.
+The intent classification agent (`app/router/orchestrator/`) that analyzes prompts before enhancement. Uses the reasoning-capable model selected by `LLM_ORCHESTRATOR_MODEL`. Classifies intent, suggests tools, and annotates prompts. See ADR-009.
 
 ### LaunchAgent
 
