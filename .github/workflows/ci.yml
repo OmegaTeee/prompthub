@@ -103,3 +103,28 @@ jobs:
 
       - name: Run bridge tests
         run: node --test bridge-result.test.js
+
+  rag:
+    name: RAG
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: rag/pyproject.toml
+
+      - name: Install lightweight test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e rag --no-deps
+          pip install fastmcp httpx pydantic pydantic-settings pytest pytest-asyncio ruff
+
+      - name: Lint RAG package
+        run: ruff check rag/prompthub_rag rag/tests
+
+      - name: Run RAG tests
+        run: pytest rag/tests/ -q

@@ -89,6 +89,11 @@ Store a credential:
 python scripts/manage-keys.py set my_api_key
 ```
 
+The on-demand `qwenstack-rag` server expects `rag_maintainer_api_key` to
+contain the same local token registered for `rag-maintainer` in
+`api-keys.json`. Its environment receives the token only when PromptHub starts
+that MCP server.
+
 ## Configuration Philosophy
 
 This organization separates:
