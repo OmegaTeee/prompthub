@@ -37,6 +37,7 @@ class RagSettings(BaseSettings):
         default_factory=lambda: Path.home() / ".lmstudio" / "bin" / "lms"
     )
     ornith_model_key: str = "ornith-1.5-9b-uncensored-i1"
+    ornith_skip_lms_load: bool = False
     ornith_context_length: int = 8_192
     ornith_parallel: int = 2
     ornith_gpu: float = 0.75

@@ -143,6 +143,7 @@ def build_service(settings: RagSettings | None = None) -> RagService:
         parallel=settings.ornith_parallel,
         gpu=settings.ornith_gpu,
         timeout=settings.model_load_timeout,
+        skip_load=settings.ornith_skip_lms_load,
     )
     ornith = OrnithClient(
         base_url=settings.prompthub_url,

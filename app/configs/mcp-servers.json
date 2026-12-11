@@ -96,7 +96,10 @@
         "RAG_PROMPTHUB_TOKEN": {
           "source": "keyring",
           "key": "rag_maintainer_api_key"
-        }
+        },
+        "RAG_ORNITH_SKIP_LMS_LOAD": "true",
+        "RAG_ORNITH_MODEL": "ornith",
+        "RAG_ORNITH_MODEL_KEY": "qwen3.5-4b-mtp"
       },
       "auto_start": false,
       "restart_on_failure": false,
