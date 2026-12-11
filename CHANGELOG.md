@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 - **llama-router utilities**: Moved llama.cpp router presets, control scripts, HF linker, LaunchAgent templates, and guides into `utilities/llama-router/` next to `llm-daemon-mcp/` (runtime state remains in `~/.llama-router/` via symlinks; `install-links.zsh` recreates them).
 - **CLI coder shell MCP**: Added `utilities/cli-coder-mcp/` read-only FastMCP server exposing typed, guarded git/rtk/ast-grep/difft/scc operations with Ornith/daemon summarization and commit drafting, delegating noisy repo work away from frontier-model context.
 - **Doc harness tools**: `cli-coder-mcp` gained file-ingesting `summarize_file`/`extract_fields_file`, a deterministic `doc_inventory` stale-docs report, and Ornith-backed `draft_doc_update` proposals for documentation maintenance.
+- **cli-coder fleet registration + user guide**: Registered `cli-coder` in `mcp-servers.json` (auto-start) for bridge clients, applied the Ornith doc-harness pilot as `rag/overview.md`, and added an Ornith-drafted `utilities/llama-router/USER-GUIDE.md` covering daily operation of the router/daemon stack.
 
 ### Changed
 - **Shared local router model**: `LLM_MODEL` and `LLM_ORCHESTRATOR_MODEL` now
