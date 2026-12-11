@@ -129,6 +129,49 @@ def _truncate(text: str, limit: int | None = None) -> tuple[str, bool]:
     return text[:limit] + "\n[truncated]", True
 
 
+MAX_FILE_CHARS = 200_000
+DRAFT_INPUT_CHARS = 60_000
+_SKIP_DIRS = {
+    ".git",
+    "node_modules",
+    ".venv",
+    "__pycache__",
+    "dist",
+    "build",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".tokensave",
+    ".serena",
+    ".history",
+}
+
+
+def _cap_input(text: str, cap: int) -> tuple[str, bool]:
+    """Cap long input head+tail so summaries still see the doc's ending."""
+    if len(text) <= cap:
+        return text, False
+    head = int(cap * 0.7)
+    tail = cap - head
+    return text[:head] + "\n\n[...middle truncated...]\n\n" + text[-tail:], True
+
+
+def _read_file(root: Path, path: str, cap: int) -> tuple[Path, str, bool, int]:
+    target = _resolve_inside(root, path)
+    if not target.is_file():
+        raise RuntimeError(f"not a file: {path}")
+    text = target.read_text(encoding="utf-8", errors="replace")
+    capped, truncated = _cap_input(text, cap)
+    return target, capped, truncated, len(text)
+
+
+def _parse_json_object(text: str) -> dict[str, Any]:
+    cleaned = re.sub(r"```(?:json)?|```", "", text).strip()
+    obj, _ = json.JSONDecoder().raw_decode(cleaned)
+    if not isinstance(obj, dict):
+        raise TypeError("model reply is not a JSON object")
+    return obj
+
+
 def _audit(
     tool: str, args_summary: str, exit_code: int | None, started: float, out_chars: int
 ) -> None:
@@ -181,7 +224,12 @@ async def _run(
 
 
 async def _chat(
-    model: str, system: str, user: str, max_tokens: int, temperature: float = 0.2
+    model: str,
+    system: str,
+    user: str,
+    max_tokens: int,
+    temperature: float = 0.2,
+    timeout_seconds: float | None = None,
 ) -> str:
     """One chat completion against the router; returns message content."""
     payload = {
@@ -195,7 +243,9 @@ async def _chat(
     }
     try:
         async with httpx.AsyncClient(
-            timeout=httpx.Timeout(settings.timeout_seconds, connect=5.0)
+            timeout=httpx.Timeout(
+                timeout_seconds or settings.timeout_seconds, connect=5.0
+            )
         ) as client:
             resp = await client.post(
                 f"{settings.router_url}/v1/chat/completions", json=payload
@@ -564,6 +614,199 @@ async def draft_commit_message(
         len(message),
     )
     return {"message": message, "files_changed": files, "staged": staged}
+
+
+@mcp.tool()
+async def summarize_file(
+    path: str,
+    workdir: str = ".",
+    max_sentences: int = 3,
+    engine: str = "daemon",
+) -> dict[str, Any]:
+    """Summarize a file the server reads itself (no caller-context cost).
+
+    `engine` is "daemon" (fast resident 1.2B) or "ornith" (9B, better on
+    long/technical docs). Input is capped head+tail with `input_truncated`.
+    """
+    started = time.monotonic()
+    if engine not in ("daemon", "ornith"):
+        raise RuntimeError(f"invalid engine: {engine!r} (expected daemon|ornith)")
+    root = _resolve_root(workdir)
+    target, text, truncated, full_len = _read_file(root, path, MAX_FILE_CHARS)
+    model = settings.daemon_model if engine == "daemon" else settings.ornith_model
+    n = max(1, min(10, max_sentences))
+    system = (
+        f"You summarize text in at most {n} sentences. Reply with only the summary."
+    )
+    summary = await _chat(model, system, text, max_tokens=800)
+    _audit("summarize_file", f"path={path} engine={engine}", 0, started, len(summary))
+    return {
+        "path": _rel(root, target),
+        "summary": summary,
+        "chars_in": full_len,
+        "input_truncated": truncated,
+        "engine": engine,
+    }
+
+
+@mcp.tool()
+async def extract_fields_file(
+    path: str, fields: list[str], workdir: str = "."
+) -> dict[str, Any]:
+    """Extract structured fields from a file the server reads itself.
+
+    Returns {"_unparsed": raw} in `fields` if the model reply is not JSON.
+    """
+    started = time.monotonic()
+    if not fields:
+        raise RuntimeError("fields must not be empty")
+    root = _resolve_root(workdir)
+    target, text, truncated, _full = _read_file(root, path, MAX_FILE_CHARS)
+    system = (
+        "You extract structured data. Reply with ONLY a JSON object with "
+        f"exactly these keys: {', '.join(fields)}. Use null for missing "
+        "values. No other text."
+    )
+    raw = await _chat(settings.daemon_model, system, text, max_tokens=800)
+    try:
+        parsed: dict[str, Any] = _parse_json_object(raw)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        parsed = {"_unparsed": raw}
+    _audit("extract_fields_file", f"path={path}", 0, started, len(raw))
+    return {
+        "path": _rel(root, target),
+        "fields": parsed,
+        "input_truncated": truncated,
+    }
+
+
+@mcp.tool()
+async def doc_inventory(
+    workdir: str = ".", path: str = ".", max_docs: int = 100
+) -> dict[str, Any]:
+    """Inventory markdown docs with git freshness (stale-doc report).
+
+    Deterministic (no LLM): per doc, size + last-commit date; a doc is
+    stale when untouched for >30 days while code in the tree moved after it.
+    """
+    started = time.monotonic()
+    root = _resolve_root(workdir)
+    target = _resolve_inside(root, path)
+    if not target.is_dir():
+        raise RuntimeError(f"path is not a directory: {path}")
+    max_docs = max(1, min(500, max_docs))
+    git = _bin("git")
+
+    def _parse_date(s: str | None) -> Any:
+        if not s:
+            return None
+        try:
+            return datetime.strptime(s, "%Y-%m-%d").date()
+        except ValueError:
+            return None
+
+    latest_date = None
+    latest_str = None
+    code0, out0, _ = await _run(
+        [git, "-C", str(root), "log", "-1", "--format=%cs"], root
+    )
+    if code0 == 0 and out0.strip():
+        latest_str = out0.strip()
+        latest_date = _parse_date(latest_str)
+    today = datetime.now(UTC).date()
+    found: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(target):
+        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
+        for fn in filenames:
+            if fn.lower().endswith((".md", ".markdown")):
+                found.append(Path(dirpath) / fn)
+    found.sort(key=lambda f: f.relative_to(root).as_posix())
+    docs: list[dict[str, Any]] = []
+    for f in found[:max_docs]:
+        rel = f.relative_to(root).as_posix()
+        code2, out2, _ = await _run(
+            [git, "-C", str(root), "log", "-1", "--format=%cs", "--", rel], root
+        )
+        date_str = out2.strip() if code2 == 0 and out2.strip() else None
+        d = _parse_date(date_str)
+        days = (today - d).days if d else None
+        stale = bool(
+            d and latest_date and d < latest_date and days is not None and days > 30
+        )
+        docs.append(
+            {
+                "path": rel,
+                "size_bytes": f.stat().st_size,
+                "last_commit_date": date_str,
+                "days_since_doc": days,
+                "untracked": d is None,
+                "stale": stale,
+            }
+        )
+    _audit("doc_inventory", f"path={path} docs={len(docs)}", 0, started, 0)
+    return {
+        "workdir": str(root),
+        "path": _rel(root, target),
+        "doc_count": len(docs),
+        "total_found": len(found),
+        "truncated": len(found) > len(docs),
+        "latest_code_commit_date": latest_str,
+        "docs": docs,
+    }
+
+
+@mcp.tool()
+async def draft_doc_update(
+    path: str, instruction: str, workdir: str = "."
+) -> dict[str, Any]:
+    """Draft a revised version of a document (proposal only, never applied).
+
+    Ornith rewrites the whole document from the current text, recent
+    commit subjects for the file, and your instruction. The caller decides
+    whether/how to apply the returned proposal.
+    """
+    started = time.monotonic()
+    if not instruction.strip():
+        raise RuntimeError("instruction must not be empty")
+    root = _resolve_root(workdir)
+    target, text, truncated, full_len = _read_file(root, path, DRAFT_INPUT_CHARS)
+    rel = _rel(root, target)
+    evidence = ""
+    try:
+        _c, log_out, _e = await _run(
+            [_bin("git"), "-C", str(root), "log", "-5", "--format=%s", "--", rel],
+            root,
+        )
+        evidence = log_out.strip()
+    except RuntimeError:
+        evidence = ""
+    system = (
+        "You draft documentation updates. Reply with ONLY the full revised "
+        "document in markdown. Preserve frontmatter and structure unless the "
+        "instruction says otherwise. Use only the evidence provided; do not "
+        "invent features, paths, or commands."
+    )
+    user = (
+        f"Instruction: {instruction.strip()}\n\n"
+        f"Recent commits touching this file:\n{evidence or '(none)'}\n\n"
+        f"Current document:\n{text}"
+    )
+    proposal = await _chat(
+        settings.ornith_model,
+        system,
+        user,
+        max_tokens=4000,
+        temperature=0.3,
+        timeout_seconds=240.0,
+    )
+    _audit("draft_doc_update", f"path={path}", 0, started, len(proposal))
+    return {
+        "path": rel,
+        "proposal": proposal,
+        "based_on_chars": full_len,
+        "input_truncated": truncated,
+        "note": "draft only — not applied",
+    }
 
 
 if __name__ == "__main__":

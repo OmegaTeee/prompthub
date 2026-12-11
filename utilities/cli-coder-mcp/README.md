@@ -38,6 +38,10 @@ commands.
 | `diff_review` | `workdir="."`, `rev="HEAD"`, `staged=false` | changed files + difft-formatted diff (ansi-stripped, capped); raw git diff if difft missing |
 | `code_count` | `workdir="."`, `path="."`, `by_file=false` | scc totals + top languages (+ per-file list on request) |
 | `summarize_output` | `text`, `max_sentences=3` | daemon-model summary — pair with catalog tools to keep raw dumps out of the caller's context |
+| `summarize_file` | `path`, `workdir="."`, `max_sentences=3`, `engine="daemon"` | Server reads the file itself and summarizes (`engine`: `daemon`\|`ornith`); flags `input_truncated` |
+| `extract_fields_file` | `path`, `fields[]`, `workdir="."` | JSON fields extracted from a file the server reads itself |
+| `doc_inventory` | `workdir="."`, `path="."`, `max_docs=100` | Markdown docs with size, last-commit date, and stale flag (untouched >30d while code moved) |
+| `draft_doc_update` | `path`, `instruction`, `workdir="."` | Ornith full-document revision proposal (draft only, never applied) |
 | `draft_commit_message` | `workdir="."`, `staged=true` | Ornith-drafted subject+bullets for the (staged) diff; changes nothing |
 
 ## Run / register
@@ -79,6 +83,6 @@ the whole server.
 
 - Approval-gated mutating tier: `git_add`, `git_commit` (confirm param),
   allowlisted `run_command` with argv validation + denylist.
-- File-ingesting transforms (`summarize_file`) shared with `llm-daemon-mcp`.
+- File-ingesting transforms added (`summarize_file`, `extract_fields_file`); shared helpers with `llm-daemon-mcp` still duplicated.
 - Registration in prompthub's MCP fleet (`app/configs/mcp-servers.json`)
   so bridge clients get it through the router like `qwenstack-rag`.
