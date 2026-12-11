@@ -4,7 +4,7 @@ Tiny stdio MCP server for small-text work (rewrites, summaries, field
 extraction, request classification), backed by the resident
 LFM2-1.2B-Tool daemon in the local llama.cpp router
 (`http://127.0.0.1:18080`, launchd service `com.visualval.llama-router`;
-see `~/.llama-router/README.md`).
+see `../llama-router/README.md`).
 
 ## Tools
 
@@ -50,4 +50,4 @@ opencode mcp list   # expect: llm-daemon connected
 
 The router auto-loads models on first request, so no explicit
 load/unload management is needed here (daemon preset has
-`load-on-startup = true` in `~/.llama-router/presets.ini` regardless).
+`load-on-startup = true` in `../llama-router/presets.ini` (runtime symlink at `~/.llama-router/presets.ini`) regardless).
