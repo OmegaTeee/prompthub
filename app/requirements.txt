@@ -3,7 +3,7 @@ fastapi>=0.165.0
 uvicorn[standard]>=0.55.0
 httpx>=0.28.1
 pydantic>=2.14.4
-pydantic-settings>=2.15.0
+pydantic-settings>=2.16.4
 jinja2>=3.1.6
 python-multipart>=0.0.6
 
@@ -24,7 +24,7 @@ structlog>=25.0.0
 aiosqlite>=0.22.1
 
 # Markdown rendering for dashboard guides
-markdown2>=2.5.5
+markdown2>=2.5.6
 
 # Metrics (used by enhancement middleware)
 prometheus_client>=0.20.0
