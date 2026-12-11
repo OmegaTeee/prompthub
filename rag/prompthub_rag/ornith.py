@@ -39,6 +39,7 @@ class OrnithLoader:
         parallel: int = 2,
         gpu: float = 0.75,
         timeout: float = 300.0,
+        skip_load: bool = False,
         runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     ) -> None:
         self.lms_bin = lms_bin
@@ -49,6 +50,7 @@ class OrnithLoader:
         self.parallel = parallel
         self.gpu = gpu
         self.timeout = timeout
+        self.skip_load = skip_load
         self.runner = runner
 
     def _run(self, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -76,6 +78,10 @@ class OrnithLoader:
     def ensure_loaded(self) -> bool:
         """Return True when this call loaded Ornith, False when already loaded."""
 
+        if self.skip_load:
+            # Backend autoloads the model on request (e.g. llama.cpp router
+            # via the PromptHub proxy); nothing to load locally.
+            return False
         if not self.lms_bin.is_file() or not os.access(self.lms_bin, os.X_OK):
             raise RagDependencyError(
                 "LMS_NOT_FOUND", f"No executable at {self.lms_bin}"
