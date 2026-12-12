@@ -17,33 +17,7 @@
       "type": "stdio",
       "command": "mcp-server-fetch",
       "args": [],
-      "tools": [
-        "*"
-      ]
-    },
-    "headroom": {
-      "type": "stdio",
-      "command": "headroom",
-      "args": [
-        "mcp",
-        "serve"
-      ],
-      "tools": [
-        "*"
-      ]
-    },
-    "oraios/serena": {
-      "type": "stdio",
-      "command": "serena",
-      "args": [
-        "start-mcp-server",
-        "--context=vscode",
-        "--project",
-        "/Users/visualval/workspaces/prompthub"
-      ],
-      "tools": [
-        "*"
-      ]
+      "tools": ["*"]
     }
   }
 }

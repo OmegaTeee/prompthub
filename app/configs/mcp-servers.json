@@ -121,6 +121,45 @@
       "max_restarts": 3,
       "health_check_interval": 30,
       "description": "Read-only guarded repo tooling (git, rtk grep, ast-grep, difft, scc) with local summarization and commit drafting"
+    },
+    "serena-prompthub": {
+      "package": "serena-agent",
+      "transport": "stdio",
+      "command": "/Users/visualval/.local/bin/serena",
+      "args": ["start-mcp-server", "--project", "/Users/visualval/workspaces/prompthub", "--context=vscode", "--enable-web-dashboard", "false"],
+      "env": {},
+      "auto_start": false,
+      "restart_on_failure": true,
+      "max_restarts": 3,
+      "health_check_interval": 30,
+      "proxy_timeout": 300,
+      "description": "Serena LSP code intel for prompthub"
+    },
+    "serena-dotfiles": {
+      "package": "serena-agent",
+      "transport": "stdio",
+      "command": "/Users/visualval/.local/bin/serena",
+      "args": ["start-mcp-server", "--project", "/Users/visualval/workspaces/dotfiles", "--context=vscode", "--enable-web-dashboard", "false"],
+      "env": {},
+      "auto_start": false,
+      "restart_on_failure": true,
+      "max_restarts": 3,
+      "health_check_interval": 30,
+      "proxy_timeout": 300,
+      "description": "Serena LSP code intel for dotfiles"
+    },
+    "serena-fontforge": {
+      "package": "serena-agent",
+      "transport": "stdio",
+      "command": "/Users/visualval/.local/bin/serena",
+      "args": ["start-mcp-server", "--project", "/Users/visualval/workspaces/fontforge", "--context=vscode", "--enable-web-dashboard", "false"],
+      "env": {},
+      "auto_start": false,
+      "restart_on_failure": true,
+      "max_restarts": 3,
+      "health_check_interval": 30,
+      "proxy_timeout": 300,
+      "description": "Serena LSP code intel for fontforge"
     }
   }
 }

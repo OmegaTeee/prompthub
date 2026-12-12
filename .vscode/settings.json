@@ -67,12 +67,6 @@
   "chat.mcp.serverSampling": {
     "prompthub/bridge": {
       "allowedModels": ["*"]
-    },
-    "oraios/serena": {
-      "allowedModels": ["*"]
-    },
-    "headroom": {
-      "allowedModels": ["*"]
     }
   },
   "chat.tools.terminal.autoApprove": {

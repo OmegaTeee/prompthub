@@ -24,7 +24,9 @@ ignore_all_files_in_gitignore: true
 # Maps the language key to the options.
 # The settings are considered only if the project is trusted (see global configuration to define trusted projects).
 # See https://oraios.github.io/serena/02-usage/050_configuration.html#language-server-specific-settings
-ls_specific_settings: {}
+ls_specific_settings:
+  shell:
+    shell_lsp_path: "/Users/visualval/.local/bin/shell-lsp"
 
 # list of additional paths to ignore in this project.
 # Same syntax as gitignore, so you can use * and **.
@@ -36,7 +38,9 @@ ls_specific_settings: {}
 #     - "**/bin/**"
 #     - "**/obj/**"
 # Note: global ignored_paths from serena_config.yml are also applied additively.
-ignored_paths: []
+ignored_paths:
+  - "utilities/llama.cpp.symlink/**"
+  - "mcps/node_modules/**"
 
 # whether the project is in read-only mode
 # If set to true, all editing tools will be disabled and attempts to use them will result in an error
@@ -173,7 +177,7 @@ additional_workspace_folders: []
 language_servers:
 - python
 - typescript
-- bash
+- shell
 - yaml
 - json
 - markdown
