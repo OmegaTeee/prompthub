@@ -1,0 +1,49 @@
+# ornith-harness
+
+Local grounded-Q&A harness: deterministic evidence gathering over
+**session memory + RAG + doc inventory**, synthesized by **Ornith** via the
+llama-router — plus read-only doc-update drafting. The model never makes
+tool calls or shells out; the harness does the looking, Ornith does the
+reading.
+
+## Usage
+
+```zsh
+ornith-harness status
+ornith-harness ask "how does the circuit breaker open and recover?"
+ornith-harness ask "where did we leave off on the dashboard work?" --json
+ornith-harness draft docs/guides/operations.md "add a note about the harness"
+```
+
+Config via env: `PROMPTHUB_URL` (default `http://localhost:9090`),
+`LLAMA_ROUTER_URL` (default `http://127.0.0.1:18080`), `ORNITH_MODEL`
+(default `ornith`), `ORNITH_HARNESS_WORKDIR` (doc-inventory root).
+
+## How `ask` works
+
+1. **Memory** — `POST /sessions/search` (cross-client by default; `--scoped
+   --client <name>` restricts). Decisions/history; may be stale.
+2. **RAG** — starts `qwenstack-rag` via the PromptHub API if stopped, then
+   `rag_search`. Current repo truth, cited `path:start-end`.
+3. **Docs** — cli-coder `doc_inventory`, top matches by keyword overlap,
+   with stale flags.
+4. **Synthesis** — Ornith (`:18080`) answers from the evidence pack only,
+   under the skill protocol: memory for intent, RAG wins on code facts,
+   stale docs flagged, everything cited, "insufficient evidence" over
+   invention. `--json` emits answer + structured evidence.
+
+`draft` calls cli-coder `draft_doc_update` and prints the proposal.
+**Read-only by design** — proposals are never applied by this tool.
+
+## Skills
+
+`skills/` holds three agent skills mirroring the harness protocol —
+`ornith-memory`, `ornith-rag`, `ornith-docs` — for Claude Code / OpenCode
+agents that call the underlying tools directly.
+
+## Install
+
+```zsh
+./install.sh   # symlinks skills into ~/.claude/skills + ~/.agents/skills,
+               # and harness.py to ~/.local/bin/ornith-harness
+```

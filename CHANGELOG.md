@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Added
 
+- **Ornith harness**: `utilities/ornith-harness` CLI (`ask`/`draft`/`status`) gathering memory + RAG + doc-inventory evidence deterministically and synthesizing with Ornith — plus `ornith-memory`/`ornith-rag`/`ornith-docs` skills symlinked into the global agent skill dirs; drafting is read-only via direct cli-coder stdio.
 - **selection-daemon Quick Paste Window**: ⌥⌘P (or menu-bar item) opens a window pre-filled from the current selection or clipboard, with the action palette as buttons and streamed results inline — the recommended workflow in terminals; Esc or ⌥⌘P again closes it.
 - **selection-daemon**: native Swift menu-bar Selection Assistant backed by the local llama-router (Accessibility selection capture, config-driven actions with per-action model routing, streaming result panel, replace-in-place opt-in) replacing Cherry Studio's Selection Assistant; installed as a launchd login agent.
 - **LFM3-1.7B trial preset**: added the `lfm3` alias (Q4_K_M, card sampling) to the llama-router presets on llama.cpp b13245 as a daemon-successor candidate; it remains an alternate after failing the A/B extraction gate (empty replies on some inputs, ~14× latency, empty under grammar constraints) against LFM2-1.2B-Tool, which stays the `daemon` model.

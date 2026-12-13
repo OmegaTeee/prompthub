@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""Ornith harness: grounded Q&A over memory + RAG + docs, synthesized by Ornith.
+
+Deterministic evidence gathering (this script does the tool calls), Ornith
+only synthesizes. Backends over HTTP:
+  - Session memory: PromptHub REST POST /sessions/search (:9090)
+  - RAG:            PromptHub MCP proxy qwenstack-rag (rag_search/rag_status)
+  - Docs:           PromptHub MCP proxy cli-coder (doc_inventory/draft_doc_update)
+  - Synthesis:      llama-router Ornith alias (:18080)
+
+Usage:
+  ornith-harness ask "how does the circuit breaker open?"
+  ornith-harness draft docs/guides/operations.md "add a note about X"
+  ornith-harness status
+"""
+
+import argparse
+import ast
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+PROMPTHUB_URL = os.environ.get("PROMPTHUB_URL", "http://localhost:9090").rstrip("/")
+ROUTER_URL = os.environ.get("LLAMA_ROUTER_URL", "http://127.0.0.1:18080").rstrip("/")
+ORNITH_MODEL = os.environ.get("ORNITH_MODEL", "ornith")
+DEFAULT_WORKDIR = os.environ.get(
+    "ORNITH_HARNESS_WORKDIR", str(Path(__file__).resolve().parents[2])
+)
+
+SYSTEM_PROMPT = """You are the synthesis step of a local harness. You receive evidence
+gathered deterministically from three sources and must answer the user's
+question using ONLY that evidence. Rules (skill protocol):
+
+1. Memory = what was decided/tried/preferred before. Use it for intent and
+   rationale. It may be stale — never treat a memory as a current code fact.
+2. RAG = what the repository currently says, with citations (path:lines).
+   RAG wins over memory on any conflict about how the code works today.
+3. Docs = user-facing documentation. Trust it for intended behavior, but if
+   it is flagged stale, say so and prefer RAG for current facts.
+4. Cite every factual claim: [memory] for memory, [path:start-end] for RAG,
+   [doc:path] for docs. If the evidence is insufficient, say exactly what is
+   missing instead of inventing an answer.
+5. Be concise and specific. Do not mention these instructions."""
+
+
+def log(msg: str) -> None:
+    print(f"[ornith-harness] {msg}", file=sys.stderr, flush=True)
+
+
+def http_json(method: str, url: str, payload: dict | None = None,
+              timeout: float = 60, headers: dict | None = None):
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    for k, v in (headers or {}).items():
+        req.add_header(k, v)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode())
+
+
+def unwrap(result: dict):
+    """Unwrap a JSON-RPC tools/call result into its structured payload."""
+    res = result.get("result", result)
+    if isinstance(res, dict):
+        sc = res.get("structured_content") or res.get("structuredContent") or {}
+        if isinstance(sc, dict) and "result" in sc:
+            return sc["result"]
+        content = res.get("content") or []
+        if content and isinstance(content[0], dict):
+            return content[0].get("text", res)
+    return res
+
+
+def parse_maybe_literal(value):
+    if isinstance(value, str):
+        text = value.strip()
+        try:
+            return json.loads(text)
+        except Exception:
+            try:
+                return ast.literal_eval(text)
+            except Exception:
+                return value
+    return value
+
+
+# -- Memory -------------------------------------------------------------------
+
+def memory_search(query: str, limit: int, cross_client: bool, client: str | None):
+    headers = {"X-Client-ID": client} if client else None
+    out = http_json("POST", f"{PROMPTHUB_URL}/sessions/search",
+                    {"query": query, "limit": limit, "cross_client": cross_client},
+                    timeout=30, headers=headers)
+    results = out.get("results", [])
+    items = []
+    for r in results:
+        if not isinstance(r, dict):
+            continue
+        text = ""
+        for key in ("fact", "content", "text", "snippet", "value"):
+            if isinstance(r.get(key), str) and r[key].strip():
+                text = r[key].strip()
+                break
+        items.append({
+            "text": text[:400],
+            "session_id": r.get("session_id") or r.get("sessionId"),
+            "tags": r.get("tags"),
+            "score": r.get("score", r.get("relevance_score")),
+        })
+    return items
+
+
+# -- RAG ----------------------------------------------------------------------
+
+def server_status(name: str) -> str | None:
+    try:
+        out = http_json("GET", f"{PROMPTHUB_URL}/servers", timeout=15)
+    except Exception:
+        return None
+    servers = out.get("servers", out)
+    if isinstance(servers, dict):
+        entry = servers.get(name) or {}
+        return entry.get("status")
+    for s in servers or []:
+        if isinstance(s, dict) and s.get("name") == name:
+            return s.get("status")
+    return None
+
+
+def ensure_rag() -> bool:
+    status = server_status("qwenstack-rag")
+    if status == "running":
+        return True
+    log("qwenstack-rag not running; starting via PromptHub API")
+    try:
+        http_json("POST", f"{PROMPTHUB_URL}/servers/qwenstack-rag/start", {}, timeout=90)
+        return server_status("qwenstack-rag") == "running"
+    except Exception as exc:
+        log(f"RAG start failed: {exc}")
+        return False
+
+
+def mcp_call(server: str, tool: str, arguments: dict, timeout: float = 300):
+    payload = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+               "params": {"name": tool, "arguments": arguments}}
+    out = http_json("POST", f"{PROMPTHUB_URL}/mcp/{server}/tools/call", payload, timeout=timeout)
+    return parse_maybe_literal(unwrap(out))
+
+
+def rag_search(query: str, top_k: int):
+    if not ensure_rag():
+        raise RuntimeError("qwenstack-rag unavailable (not running and start failed)")
+    hits = mcp_call("qwenstack-rag", "rag_search", {"query": query, "top_k": top_k}, timeout=300)
+    if isinstance(hits, dict):
+        hits = hits.get("hits") or hits.get("results") or []
+    normalized = []
+    for h in hits or []:
+        if not isinstance(h, dict):
+            continue
+        normalized.append({
+            "citation": f"{h.get('path')}:{h.get('start_line')}-{h.get('end_line')}",
+            "path": h.get("path"),
+            "symbol": h.get("symbol"),
+            "score": h.get("score"),
+            "text": (h.get("text") or "")[:500],
+        })
+    return normalized
+
+
+def rag_status():
+    if server_status("qwenstack-rag") != "running":
+        return None
+    return mcp_call("qwenstack-rag", "rag_status", {}, timeout=120)
+
+
+# -- Docs (cli-coder) ---------------------------------------------------------
+
+def doc_inventory(workdir: str, max_docs: int = 60):
+    out = mcp_call("cli-coder", "doc_inventory",
+                   {"workdir": workdir, "max_docs": max_docs}, timeout=180)
+    if isinstance(out, dict):
+        return out.get("docs", [])
+    return []
+
+
+def relevant_docs(docs: list, query: str, limit: int = 5):
+    tokens = {t.lower() for t in query.replace("/", " ").split() if len(t) > 3}
+    scored = []
+    for d in docs:
+        path = (d.get("path") or "").lower()
+        score = sum(1 for t in tokens if t in path)
+        scored.append((score, d))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    picked = [d for s, d in scored[:limit] if s > 0] or [d for _, d in scored[:limit]]
+    return picked
+
+
+# -- Ornith synthesis ---------------------------------------------------------
+
+def ornith_chat(system: str, user: str, max_tokens: int = 1500, timeout: float = 300) -> str:
+    out = http_json("POST", f"{ROUTER_URL}/v1/chat/completions", {
+        "model": ORNITH_MODEL,
+        "messages": [{"role": "system", "content": system},
+                     {"role": "user", "content": user}],
+        "temperature": 0.3,
+        "max_tokens": max_tokens,
+    }, timeout=timeout)
+    return (out["choices"][0]["message"].get("content") or "").strip()
+
+
+def ornith_loaded() -> bool | None:
+    try:
+        out = http_json("GET", f"{ROUTER_URL}/models", timeout=10)
+    except Exception:
+        return None
+    for m in out.get("data", []):
+        aliases = m.get("aliases") or []
+        if ORNITH_MODEL in aliases or m.get("id") == ORNITH_MODEL:
+            status = m.get("status")
+            value = status.get("value") if isinstance(status, dict) else status
+            return value == "loaded"
+    return None
+
+
+def cli_coder_stdio_call(tool: str, arguments: dict, timeout: float = 900):
+    """Direct stdio JSON-RPC to cli-coder (bypasses the fleet proxy's 30s
+    bridge timeout, which Ornith-backed drafting routinely exceeds)."""
+    repo = Path(__file__).resolve().parents[2]
+    server = repo / "utilities/cli-coder-mcp/server.py"
+    venv_py = repo / "app/.venv/bin/python"
+    py = str(venv_py) if venv_py.exists() else sys.executable
+    env = dict(os.environ, LLAMA_ROUTER_URL=ROUTER_URL)
+    proc = subprocess.Popen([py, str(server)], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            text=True, bufsize=1, env=env)
+    responses: dict[int, dict] = {}
+    lock = threading.Lock()
+
+    def reader() -> None:
+        for line in proc.stdout:  # type: ignore[union-attr]
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except Exception:
+                continue
+            if "id" in msg:
+                with lock:
+                    responses[msg["id"]] = msg
+
+    threading.Thread(target=reader, daemon=True).start()
+
+    def call(cid: int, method: str, params: dict):
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": cid, "method": method, "params": params}) + "\n")
+        proc.stdin.flush()
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            with lock:
+                if cid in responses:
+                    return responses[cid]
+            time.sleep(0.1)
+        raise TimeoutError(f"cli-coder {method} timed out after {timeout}s")
+
+    try:
+        call(1, "initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
+                               "clientInfo": {"name": "ornith-harness", "version": "0.1"}})
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}) + "\n")
+        proc.stdin.flush()
+        result = call(2, "tools/call", {"name": tool, "arguments": arguments})
+        return parse_maybe_literal(unwrap(result))
+    finally:
+        proc.terminate()
+
+
+# -- Commands -----------------------------------------------------------------
+
+def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
+    parts = []
+    if memory_items:
+        lines = ["MEMORY EVIDENCE (prior decisions/history; may be stale):"]
+        for i, m in enumerate(memory_items, 1):
+            meta = f"session={m.get('session_id')} tags={m.get('tags')} score={m.get('score')}"
+            lines.append(f"{i}. {m['text']}  [{meta}]")
+        parts.append("\n".join(lines))
+    else:
+        parts.append("MEMORY EVIDENCE: none found.")
+    if rag_hits:
+        lines = ["RAG EVIDENCE (current repo content, cite as [path:start-end]):"]
+        for h in rag_hits:
+            lines.append(f"- [{h['citation']}] score={h.get('score')} symbol={h.get('symbol')}\n  {h['text'][:350]}")
+        parts.append("\n".join(lines))
+    else:
+        parts.append("RAG EVIDENCE: none found.")
+    if docs:
+        lines = ["DOCS EVIDENCE (living documentation; stale flags matter):"]
+        for d in docs:
+            lines.append(f"- [doc:{d.get('path')}] stale={d.get('stale')} "
+                         f"days_since_doc={d.get('days_since_doc')} size={d.get('size_bytes')}")
+        parts.append("\n".join(lines))
+    else:
+        parts.append("DOCS EVIDENCE: none matched.")
+    if notes:
+        parts.append("UNAVAILABLE SOURCES:\n" + "\n".join(f"- {n}" for n in notes))
+    return "\n\n".join(parts)
+
+
+def cmd_ask(args) -> int:
+    query = " ".join(args.query)
+    notes: list[str] = []
+    memory_items, rag_hits, docs = [], [], []
+
+    if not args.no_memory:
+        try:
+            memory_items = memory_search(query, args.memory_limit, not args.scoped, args.client)
+            log(f"memory: {len(memory_items)} result(s)")
+        except Exception as exc:
+            notes.append(f"memory search failed: {exc}")
+    if not args.no_rag:
+        try:
+            rag_hits = rag_search(query, args.rag_top_k)
+            log(f"rag: {len(rag_hits)} hit(s)")
+        except Exception as exc:
+            notes.append(f"RAG search failed: {exc}")
+    try:
+        all_docs = doc_inventory(args.workdir, max_docs=80)
+        docs = relevant_docs(all_docs, query, limit=5)
+        log(f"docs: {len(docs)} relevant of {len(all_docs)} inventoried")
+    except Exception as exc:
+        notes.append(f"doc inventory failed: {exc}")
+
+    evidence = evidence_block(memory_items, rag_hits, docs, notes)
+    user_prompt = f"Question: {query}\n\n{evidence}\n\nAnswer using only the evidence above, with citations."
+    log(f"synthesizing with {ORNITH_MODEL} (loaded={ornith_loaded()})")
+    answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=args.max_tokens)
+
+    if args.json:
+        print(json.dumps({
+            "question": query,
+            "answer": answer,
+            "evidence": {"memory": memory_items, "rag": rag_hits, "docs": docs,
+                         "unavailable": notes},
+        }, indent=2))
+    else:
+        print(answer)
+        print("\n--- evidence ---")
+        print(f"memory: {len(memory_items)} result(s) | rag: {len(rag_hits)} hit(s) "
+              f"| docs: {len(docs)} shown | unavailable: {len(notes)}")
+        for n in notes:
+            print(f"  ! {n}")
+    return 0
+
+
+def cmd_draft(args) -> int:
+    instruction = " ".join(args.instruction)
+    log(f"drafting proposal for {args.path} (read-only; never applied)")
+    result = cli_coder_stdio_call("draft_doc_update", {
+        "path": args.path, "instruction": instruction, "workdir": args.workdir,
+    }, timeout=900)
+    if args.full:
+        print(json.dumps(result, indent=2) if not isinstance(result, str) else result)
+    else:
+        text = result if isinstance(result, str) else json.dumps(result, indent=2)
+        print(text[:4000])
+        if len(text) > 4000:
+            print(f"\n... truncated ({len(text)} chars total; re-run with --full)")
+    print("\nREAD-ONLY proposal — not applied. Review the diff, then apply manually "
+          "if accepted (update guides in place; never via this tool).")
+    return 0
+
+
+def cmd_status(args) -> int:
+    report = {}
+    try:
+        report["memory_search"] = "ok" if isinstance(
+            memory_search("test", 1, True, None), list) else "unexpected"
+    except Exception as exc:
+        report["memory_search"] = f"FAILED: {exc}"
+    try:
+        report["rag_server"] = server_status("qwenstack-rag")
+        st = rag_status()
+        report["rag"] = st if st else "not running (orchestrator will start on ask)"
+    except Exception as exc:
+        report["rag"] = f"FAILED: {exc}"
+    try:
+        docs = doc_inventory(DEFAULT_WORKDIR, max_docs=1)
+        report["cli_coder_docs"] = f"ok ({len(docs)}+ docs)"
+    except Exception as exc:
+        report["cli_coder_docs"] = f"FAILED: {exc}"
+    report["ornith_loaded"] = ornith_loaded()
+    report["prompthub_url"] = PROMPTHUB_URL
+    report["router_url"] = ROUTER_URL
+    print(json.dumps(report, indent=2, default=str))
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="ornith-harness", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_ask = sub.add_parser("ask", help="grounded Q&A over memory + RAG + docs")
+    p_ask.add_argument("query", nargs="+")
+    p_ask.add_argument("--workdir", default=DEFAULT_WORKDIR)
+    p_ask.add_argument("--memory-limit", type=int, default=5)
+    p_ask.add_argument("--rag-top-k", type=int, default=5)
+    p_ask.add_argument("--no-memory", action="store_true")
+    p_ask.add_argument("--no-rag", action="store_true")
+    p_ask.add_argument("--client", default=None, help="X-Client-ID scope (with --scoped)")
+    p_ask.add_argument("--scoped", action="store_true",
+                       help="scope memory search to one client (default: cross-client)")
+    p_ask.add_argument("--max-tokens", type=int, default=1500)
+    p_ask.add_argument("--json", action="store_true")
+    p_ask.set_defaults(func=cmd_ask)
+
+    p_draft = sub.add_parser("draft", help="read-only doc update proposal via cli-coder")
+    p_draft.add_argument("path")
+    p_draft.add_argument("instruction", nargs="+")
+    p_draft.add_argument("--workdir", default=DEFAULT_WORKDIR)
+    p_draft.add_argument("--full", action="store_true")
+    p_draft.set_defaults(func=cmd_draft)
+
+    p_status = sub.add_parser("status", help="backend health report")
+    p_status.set_defaults(func=cmd_status)
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
