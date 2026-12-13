@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Added
 
+- **LFM3-1.7B trial preset**: added the `lfm3` alias (Q4_K_M, card sampling) to the llama-router presets on llama.cpp b13245 as a daemon-successor candidate; it remains an alternate after failing the A/B extraction gate (empty replies on some inputs, ~14× latency, empty under grammar constraints) against LFM2-1.2B-Tool, which stays the `daemon` model.
 - **Per-project Serena fleet servers**: Registered `serena-prompthub`, `serena-dotfiles`, and `serena-fontforge` in `app/configs/mcp-servers.json` (absolute `serena` binary path, on-demand (`auto_start: false`), 300s proxy timeout, Serena web dashboard disabled) so bridge agents get LSP code intel per project from one registry; Serena project configs switched the `bash` language server to the external `shell-lsp` adapter for `.zsh` coverage, and direct `oraios/serena`/`headroom` registrations were removed from `.mcp.json` (stale VS Code sampling keys dropped) in favour of the fleet/bridge path.
 - **On-demand QwenStack-RAG subsystem**: Added a top-level `rag/` package with incremental repository indexing, Qwen3 embeddings and reranking, grounded Ornith answers, review-only patch proposals, digest-gated CLI application restricted to `rag/**`, strict MCP tools, isolated deployment dependencies, and a dedicated non-enhancing PromptHub identity.
 - **`response_format` passthrough on `/v1/chat/completions`**: structured-output requests (`json_schema`, `json_object`) are forwarded to the LLM server on both the streaming and non-streaming paths, a non-object value is rejected with 422, and the server decides which types it supports (LM Studio accepts only `json_schema`; llama.cpp-based servers such as Unsloth Studio also accept `json_object`).
@@ -53,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Removed
 
+- **Trimmed llama-router model presets**: removed the `lfm26`, `nemotron`, and `deepseek` preset sections and deleted their GGUF repos (15.2 GB freed); the router now serves five core aliases plus the LFM3 trial preset, with `bge-small` retained for LM Studio embeddings.
 - **Stale utility artifacts**: deleted `utilities/docs/models.jsonc` and the `utilities/llama-router.symlink` symlink, neither of which was referenced anywhere in the tracked tree.
 - **Unused PromptHub wiki subsystem**: Removed the stale `docs/wiki/` corpus, its `/wiki-*` Claude commands, and the dedicated migration and link-check scripts.
 - **Open WebUI and Perplexity Desktop clients**: removed their bearer keys from `api-keys.json`, the dashboard's Open WebUI status panel (`/dashboard/open-webui-partial`), and their mentions in the guides.

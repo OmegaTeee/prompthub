@@ -24,11 +24,13 @@ Router control scripts live at `utilities/llama-router/{load-model,unload-model,
 | Reload after INI edit (no restart, loaded models preserved) | `curl 'http://127.0.0.1:18080/models?reload=1'` |
 | Backup presets before editing | `cp ~/.llama-router/presets.ini ~/.llama-router/presets.ini.bak` |
 
-Aliases used everywhere (router, OpenCode `llamacpp/<alias>`, PromptHub profiles, `llama-*` scripts, MCP defaults): `qwopus ornith qwen4 lfm2 lfm26 lfmtool nemotron deepseek daemon`.
+Aliases used everywhere (router, OpenCode `llamacpp/<alias>`, PromptHub profiles, `llama-*` scripts, MCP defaults): `qwopus ornith qwen4 lfm2 lfmtool daemon lfm3`. (Trimmed 2026-12-13: `lfm26`, `nemotron`, and `deepseek` presets and their GGUF repos were removed; `bge-small` stays for LM Studio embeddings.)
 
 zsh shortcuts (dotfiles `30-llama-cpp.zsh`): `lr-status`, `lr-load`, `lr-unload`, `lr-restart`.
 
 Note: already-loaded instances keep their old alias metadata across `?reload=1` — run `llama-restart` after adding aliases to loaded models.
+
+LFM3-1.7B was evaluated as a daemon successor on llama.cpp b13245 (2026-12-13) and failed the A/B gate — empty replies on some extraction inputs, ~14× daemon latency, and empty output under grammar constraints — so `daemon` remains LFM2-1.2B-Tool and `lfm3` is kept only as an alternate. Revisit after a future llama.cpp/model update.
 
 ## 3. Using it from OpenCode
 
@@ -93,7 +95,7 @@ PromptHub backups: deployed `.env.bak-20261209-021020`, `configs/enhancement-rul
 
 ## 6. Troubleshooting
 
-- **Model not found → use aliases.** The router routes/loads by alias; OpenCode model IDs are `llamacpp/<alias>`. Aliases: `qwopus ornith qwen4 lfm2 lfm26 lfmtool nemotron deepseek daemon`. Canonical long preset IDs still work everywhere.
+- **Model not found → use aliases.** The router routes/loads by alias; OpenCode model IDs are `llamacpp/<alias>`. Aliases: `qwopus ornith qwen4 lfm2 lfmtool daemon lfm3`. Canonical long preset IDs still work everywhere.
 - **Context errors → load LM Studio with an explicit context.** `lms load <model-id> -c 32768 -y --identifier <model-id>` (default context 8192 is too small for OpenCode).
 - **Bootstrap I/O race.** `launchctl bootout gui/$UID/com.visualval.llama-router`, wait 3 s, then `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/com.visualval.llama-router.plist`.
 - **`hf cache rm` needs the `model/` prefix.** `hf cache rm -y model/<org>/<repo>`; a bare org/repo reports "Nothing to delete".
