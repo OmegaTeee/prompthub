@@ -586,7 +586,7 @@ def clean_execute(args) -> int:
         print(f"plan {plan['id']} already executed; refusing to run twice", file=sys.stderr)
         return 1
     mode = effective_mode(args.mode)
-    if mode != "act":
+    if mode != "act" and not args.dry_run:
         print(f"refusing to execute in mode={mode!r}. Switch explicitly:\n"
               f"  ornith-harness mode act\n"
               f"  ornith-harness clean --execute {plan['id']} --dry-run", file=sys.stderr)
