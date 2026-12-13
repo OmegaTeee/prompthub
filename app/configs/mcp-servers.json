@@ -120,6 +120,7 @@
       "restart_on_failure": true,
       "max_restarts": 3,
       "health_check_interval": 30,
+      "proxy_timeout": 900,
       "description": "Read-only guarded repo tooling (git, rtk grep, ast-grep, difft, scc) with local summarization and commit drafting"
     },
     "serena-prompthub": {

@@ -76,6 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **cli-coder fleet timeout**: raised `proxy_timeout` to 900s so Ornith-backed cli-coder tools no longer die at the 30s bridge default.
 - **selection-daemon hotkeys swallowed by CGEventTap**: ⌥⌘P/⌥⌘S are intercepted at head-insert session tap and consumed, so Cmd-P no longer leaks Print to the frontmost app (NSEvent monitors cannot swallow events); toolbar placement fixed for multi-display (AX bounds use the main screen's origin; zero-rect bounds fall back to cursor) and the Enabled toggle now persists to config.
 - **selection-daemon placement and hide behavior (from Cherry Studio study)**: toolbar centers on the selection and flips above it when below doesn't fit the visible frame, hides on scroll/app-switch, defers showing until mouse-drag ends (no flicker), and Finder is blacklisted by default; installs now pin the codesign designated requirement to the bundle identifier so TCC grants survive rebuilds.
 - **selection-daemon Quick Paste buttons show titles**: palette buttons now render icon + action name (window widened to fit) instead of icon-only with tooltips.
