@@ -40,7 +40,6 @@ If uncertain, search nearby docs and code paths before editing.
 - API docs: `docs/api/`
 - Module docs: `docs/modules/`
 - Agent-oriented docs: `docs/agent-guides/`
-- Working notes and research: `docs/notes/`
 
 ## Editing rules
 

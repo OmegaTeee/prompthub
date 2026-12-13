@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Removed
 
+- **`docs/notes/` folder removed**: deleted the remaining working-notes tree (research, dashboard ideas, server/model notes, eval sketches, plus `.DS_Store`/`python.log` junk); valuable plan features had already been salvaged into `docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`, and living references (AGENTS.md, agent guides, harness archive prefixes) were updated. Git history remains the archive.
 - **Stale notes plans removed after salvage**: deleted five superseded `docs/notes/plans/` files (dashboard review/tech-overview duplicates, llmpm/vLLM migration overtaken by the llama.cpp router, shipped progressive-disclosure plan, ops-MCP requirements superseded by cli-coder/RAG); still-valuable features were salvaged into `docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`, and living inbound links (TODOS, glossary, ADR-008) were repointed.
 - **Trimmed llama-router model presets**: removed the `lfm26`, `nemotron`, and `deepseek` preset sections and deleted their GGUF repos (15.2 GB freed); the router now serves five core aliases plus the LFM3 trial preset, with `bge-small` retained for LM Studio embeddings.
 - **Stale utility artifacts**: deleted `utilities/docs/models.jsonc` and the `utilities/llama-router.symlink` symlink, neither of which was referenced anywhere in the tracked tree.

@@ -204,7 +204,7 @@ def relevant_docs(docs: list, query: str, limit: int = 5):
 
     # "latest/recent/newest" intent: among keyword-matching docs, newest
     # first (path-token ties otherwise bury new docs under old ones in
-    # alphabetically-earlier directories like docs/notes/plans/).
+    # alphabetically-earlier directories).
     if tokens & {"latest", "recent", "newest", "current"}:
         matched = [d for d in docs if score(d) > 0]
         matched.sort(key=lambda d: (days(d), -score(d)))
@@ -379,7 +379,7 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
 # --dry-run to preview the exact commands. Mirrors the plan/build agent
 # split: proposals are cheap, execution is a deliberate switch.
 
-ARCHIVE_PREFIXES = ("docs/architecture/", "docs/notes/", "docs/superpowers/")
+ARCHIVE_PREFIXES = ("docs/architecture/", "docs/superpowers/")
 
 
 def plans_dir() -> Path:
@@ -509,7 +509,7 @@ def cmd_clean(args) -> int:
         d["_inbound"] = inb
         print(f"{i:>3}. {d.get('days_since_doc')}d  {d.get('size_bytes', '?'):>6}B  "
               f"links={len(inb)}  {path}")
-    print("\nArchives (docs/architecture, docs/notes, docs/superpowers) excluded; "
+    print("\nArchives (docs/architecture, docs/superpowers) excluded; "
           "pass --include-archives to list them too.")
     try:
         spec = args.select or input(
@@ -841,7 +841,7 @@ def main() -> int:
     p_clean.add_argument("--workdir", default=DEFAULT_WORKDIR)
     p_clean.add_argument("--min-days", type=int, default=99)
     p_clean.add_argument("--include-archives", action="store_true",
-                         help="include docs/architecture, docs/notes, docs/superpowers")
+                         help="include docs/architecture, docs/superpowers")
     p_clean.add_argument("--select", default="", help="comma/range selection (e.g. 1,3,5-8), skips prompt")
     p_clean.add_argument("--execute", default="", metavar="PLAN_ID")
     p_clean.add_argument("--mode", choices=["plan", "act"], default=None)

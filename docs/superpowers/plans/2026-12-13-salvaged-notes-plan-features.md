@@ -2,8 +2,9 @@
 
 > **Status:** Backlog only — none of these are scheduled or committed work.
 > Written 2026-12-13 when the source docs in `docs/notes/plans/` were
-> deleted as stale/noisy. Each item records provenance so the idea survives
-> without the 1,500 lines of dead context around it.
+> deleted as stale/noisy (the rest of `docs/notes/` was removed the same
+> day). Each item records provenance so the idea survives
+> without the dead context around it.
 
 ## Source disposition
 
@@ -14,7 +15,7 @@
 | `idea-llmpm-vllm-migration.md` | 195d | Mostly superseded (see below); salvage #2 |
 | `plan-development-operations-mcp-requirements.md` | 123d | Read-side superseded by cli-coder/RAG; salvage #4, #5 |
 | `progressive-tool-disclosure.md` | ~123d | Phases 1–2 shipped (PRs #31–33); salvage #6 |
-| `idea-clients-folder-sunset.md` | 22d | **Kept for now** (not stale by the ≥90d cut); salvage #1 |
+| `idea-clients-folder-sunset.md` | 22d | Deleted with `docs/notes/` removal (2026-12-13); salvage #1 |
 
 Already-done / obsolete (explicitly *not* salvaged):
 
@@ -40,7 +41,7 @@ Already-done / obsolete (explicitly *not* salvaged):
 
 ### 1. agentsync pilot for bridge-entry config sync
 
-- **From:** `idea-clients-folder-sunset.md` (kept in repo pending this decision)
+- **From:** `idea-clients-folder-sunset.md` (deleted with `docs/notes/` on 2026-12-13; idea salvaged here)
 - **Idea:** Single source of truth (`.agents/`) for the near-identical PromptHub
   bridge MCP entry every client needs, synced to each client's config via
   symlink (`agentsync apply`), `CLIENT_NAME` as the only per-client variable.

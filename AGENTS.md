@@ -36,7 +36,7 @@ app/                    Python project (run all Python commands from here)
 mcps/                   Node stdio bridge (prompthub-bridge.js) + npm-installed MCP servers
 rag/                    On-demand Qwen retrieval + Ornith maintenance MCP/CLI package
 docs/                   glossary, architecture/ (ADRs), api/ (openapi.yaml), modules/, features/,
-                        guides/ (3 user references), agent-guides/, wiki/, notes/
+                        guides/ (3 user references), agent-guides/, wiki/
 ```
 
 Client MCP config files are no longer kept in this repo; the config pattern is documented in [docs/guides/getting-started.md](docs/guides/getting-started.md).
@@ -134,7 +134,6 @@ Persistent state lives under `~/.prompthub/` (`DATA_DIR`): `cache.db`, `activity
 | `docs/architecture/` | ADRs and design docs |
 | `docs/api/` | OpenAPI spec, integration examples |
 | `docs/agent-guides/` | Short agent-facing references (project map, build/test/verify, config locations, MCP routing) |
-| `docs/notes/` | Working notes, research, plans; not authoritative |
 
 ### Post-implementation doc queue
 

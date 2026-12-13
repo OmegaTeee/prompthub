@@ -20,7 +20,6 @@ configuration files, and shared enhancement logic.
 - `docs/architecture/` — ADRs and architecture notes; read before major refactors.
 - `docs/guides/` — three user reference files: `getting-started.md`, `features.md`, `operations.md`.
 - `docs/modules/` — module-level docs such as server-related explanations.
-- `docs/notes/` — research, plans, dashboards, and working notes.
 - `.firecrawl/` — repo knowledge files and scraped references used to improve coding assistance.
 - `scripts/` — repo wrapper commands and operational helpers for development, testing, router management, and maintenance.
 - `~/.local/share/prompthub/` — local runtime/application data outside the repo; inspect carefully before modifying.

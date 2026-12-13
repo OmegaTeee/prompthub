@@ -68,7 +68,7 @@ ornith-harness clean --min-days 30 --include-archives
 ```
 
 Output is a numbered table: age, size, inbound-link count, path. Archives
-(`docs/architecture/`, `docs/notes/`, `docs/superpowers/`) are excluded by
+(`docs/architecture/`, `docs/superpowers/`) are excluded by
 default — they're frozen history, not maintenance debt; `--include-archives`
 lists them too. Selection accepts numbers, ranges (`5-8`), lists
 (`1,3,5-8`), `all`, or `q` to quit. For each pick it previews inbound links
