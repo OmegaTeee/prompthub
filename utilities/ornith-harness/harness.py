@@ -193,17 +193,53 @@ def doc_inventory(workdir: str, max_docs: int = 60):
 
 def relevant_docs(docs: list, query: str, limit: int = 5):
     tokens = {t.lower() for t in query.replace("/", " ").split() if len(t) > 3}
-    scored = []
-    for d in docs:
+
+    def score(d: dict) -> int:
         path = (d.get("path") or "").lower()
-        score = sum(1 for t in tokens if t in path)
-        scored.append((score, d))
-    scored.sort(key=lambda x: x[0], reverse=True)
+        return sum(1 for t in tokens if t in path)
+
+    def days(d: dict) -> float:
+        v = d.get("days_since_doc")
+        return v if isinstance(v, (int, float)) else 99999
+
+    # "latest/recent/newest" intent: among keyword-matching docs, newest
+    # first (path-token ties otherwise bury new docs under old ones in
+    # alphabetically-earlier directories like docs/notes/plans/).
+    if tokens & {"latest", "recent", "newest", "current"}:
+        matched = [d for d in docs if score(d) > 0]
+        matched.sort(key=lambda d: (days(d), -score(d)))
+        picked = matched[:limit]
+        if len(picked) < limit:
+            rest = sorted(docs, key=days)
+            picked += [d for d in rest if d not in picked][: limit - len(picked)]
+        return picked
+
+    scored = sorted(((score(d), d) for d in docs), key=lambda x: x[0], reverse=True)
     picked = [d for s, d in scored[:limit] if s > 0] or [d for _, d in scored[:limit]]
+    # Tie-break equal scores by recency so newer docs surface.
+    picked.sort(key=lambda d: (-score(d), days(d)))
     return picked
 
 
 # -- Ornith synthesis ---------------------------------------------------------
+
+def doc_summaries(workdir: str, docs: list, limit: int = 3) -> None:
+    """Attach short summaries (daemon engine, fast) to top doc picks so the
+    evidence carries content gist, not just path/staleness metadata."""
+    for d in docs[:limit]:
+        path = d.get("path")
+        if not path:
+            continue
+        try:
+            out = mcp_call("cli-coder", "summarize_file", {
+                "path": path, "workdir": workdir,
+                "max_sentences": 2, "engine": "daemon",
+            }, timeout=90)
+            if isinstance(out, dict) and isinstance(out.get("summary"), str):
+                d["_summary"] = out["summary"][:300]
+        except Exception:
+            pass
+
 
 def ornith_chat(system: str, user: str, max_tokens: int = 1500, timeout: float = 300) -> str:
     out = http_json("POST", f"{ROUTER_URL}/v1/chat/completions", {
@@ -323,8 +359,11 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
     if docs:
         lines = ["DOCS EVIDENCE (living documentation; stale flags matter):"]
         for d in docs:
-            lines.append(f"- [doc:{d.get('path')}] stale={d.get('stale')} "
-                         f"days_since_doc={d.get('days_since_doc')} size={d.get('size_bytes')}")
+            line = (f"- [doc:{d.get('path')}] stale={d.get('stale')} "
+                    f"days_since_doc={d.get('days_since_doc')} size={d.get('size_bytes')}")
+            if d.get("_summary"):
+                line += f"\n  summary: {d['_summary']}"
+            lines.append(line)
         parts.append("\n".join(lines))
     else:
         parts.append("DOCS EVIDENCE: none matched.")
@@ -649,8 +688,9 @@ def cmd_ask(args) -> int:
         except Exception as exc:
             notes.append(f"RAG search failed: {exc}")
     try:
-        all_docs = doc_inventory(args.workdir, max_docs=80)
+        all_docs = doc_inventory(args.workdir, max_docs=300)
         docs = relevant_docs(all_docs, query, limit=5)
+        doc_summaries(args.workdir, docs)
         log(f"docs: {len(docs)} relevant of {len(all_docs)} inventoried")
     except Exception as exc:
         notes.append(f"doc inventory failed: {exc}")

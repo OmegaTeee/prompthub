@@ -33,6 +33,13 @@
     "min_memory": 0
   },
   {
+    "id": "latest-plans",
+    "question": "what are the latest plans in prompthub?",
+    "contains_any": [["rag-dashboard"], ["project-intel"]],
+    "regex": "\\[doc:[^\\]]+\\]",
+    "min_rag": 0
+  },
+  {
     "id": "stale-docs",
     "question": "are any user docs stale, and which ones?",
     "contains_any": [["stale"]],
