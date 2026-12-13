@@ -284,6 +284,15 @@ func captureViaCopy() -> Sel? {
     return Sel(text: text, element: element, app: app.localizedName ?? "", bundleId: app.bundleIdentifier, bounds: axBounds(element, text))
 }
 
+/// Accepts any two of Cmd/Opt/Ctrl as a hotkey chord. Users with flipped
+/// left Option/Command (hidutil UserKeyMapping, see dotfiles keyremap)
+/// produce either flag from either physical key, so be permissive.
+func hotkeyMods(_ flags: NSEvent.ModifierFlags) -> Bool {
+    let m = flags.intersection(.deviceIndependentFlagsMask)
+    let c = m.contains(.command), o = m.contains(.option), t = m.contains(.control)
+    return (c && o) || (c && t) || (o && t)
+}
+
 func axv(_ value: AnyObject) -> AXValue {
     return value as! AXValue
 }
@@ -404,7 +413,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.closeQuickWindow()
                 return nil
             }
-            if event.keyCode == 35, mods.contains(.command), mods.contains(.option) {
+            if event.keyCode == 35, hotkeyMods(mods) {
                 self.closeQuickWindow()
                 return nil
             }
@@ -422,7 +431,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged]) { [weak self] event in
             guard let self = self else { return }
-            if self.trigger == "command", !event.modifierFlags.contains(.command) {
+            if self.trigger == "command", !event.modifierFlags.contains(.command), !event.modifierFlags.contains(.option) {
                 self.hideToolbar()
             }
         }
@@ -434,7 +443,10 @@ final class Controller: NSObject, NSApplicationDelegate {
                 return
             }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if event.keyCode == 1, mods.contains(.command), mods.contains(.option) {
+            if event.keyCode == 1 || event.keyCode == 35 {
+                NSLog("SelectionDaemon: keyDown code=\(event.keyCode) flags=\(event.modifierFlags.rawValue) hotkey=\(hotkeyMods(mods))")
+            }
+            if event.keyCode == 1, hotkeyMods(mods) {
                 let target = self.pending ?? captureSelection() ?? captureViaCopy()
                 if let target = target {
                     self.pending = target
@@ -442,7 +454,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.showToolbar(target)
                 }
             }
-            if event.keyCode == 35, mods.contains(.command), mods.contains(.option) {
+            if event.keyCode == 35, hotkeyMods(mods) {
                 self.openQuickWindow()
             }
         }
@@ -481,7 +493,9 @@ final class Controller: NSObject, NSApplicationDelegate {
             hideToolbar()
             return
         }
-        let commandDown = NSEvent.modifierFlags.contains(.command)
+        // Either Cmd or Opt counts: users with swapped left modifiers
+        // (hidutil) produce the opposite flag from their physical Cmd key.
+        let commandDown = NSEvent.modifierFlags.contains(.command) || NSEvent.modifierFlags.contains(.option)
         if sel.text != lastText {
             lastText = sel.text
             pending = sel
