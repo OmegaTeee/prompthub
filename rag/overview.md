@@ -2,7 +2,6 @@
 title: Local Gwen3 RAG Stack
 author: IshaanLabs
 draft: false
-id: DanLambiase.lmstudio-copilot-provider
 description: End-to-End Wikipedia QA with Qwen-Powered Retrieval-Augmented Generation
 version: 1.0.0
 link: https://github.com/IshaanLabs/QwenStack-RAG--Qwen3--Embeddings--Reranker

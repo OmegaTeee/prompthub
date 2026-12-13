@@ -70,6 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **`rag/overview.md` frontmatter linked an unrelated VS Code extension**: removed the stray `DanLambiase.lmstudio-copilot-provider` extension id; the upstream repository `link:` remains the only external reference.
 - **`/v1` error bodies were nested under `detail`**: every `/v1` error, including request validation failures, now returns OpenAI's top-level `{"error": {...}}` envelope as `openapi.yaml` documents, so OpenAI SDKs surface the real message; other routes keep FastAPI's `{"detail": ...}`.
 - **LLM-server 4xx errors became 502s and tripped the circuit breaker**: `/v1/chat/completions` and `/v1/responses` now return the LLM server's own 4xx status and message (for example LM Studio rejecting `json_object`), without retrying or counting it as a breaker failure; 5xx errors still map to 502.
 - **`/v1/chat/completions` dropped sampling fields**: the non-streaming path no longer drops `top_p` and `stop`, and both paths now forward `frequency_penalty`, `presence_penalty`, and `user`, which the request model accepted but never sent.
