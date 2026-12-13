@@ -213,6 +213,14 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.visualval.selectiondaemon"
+        let others = NSWorkspace.shared.runningApplications.filter {
+            $0.bundleIdentifier == bundleID && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        }
+        if !others.isEmpty {
+            NSApp.terminate(nil)
+            return
+        }
         enabledState = cfg.config.enabled ?? true
         router.onChunk = { [weak self] chunk in self?.appendResult(chunk) }
         router.onDone = { [weak self] ok, msg in self?.finishStream(ok: ok, msg: msg) }
@@ -279,12 +287,13 @@ final class Controller: NSObject, NSApplicationDelegate {
                 if !self.pinned { self.closeResult() }
                 return
             }
-            if self.trigger == "shortcut",
-               event.modifierFlags.contains(.command),
-               event.modifierFlags.contains(.option),
-               event.charactersIgnoringModifiers?.lowercased() == "s",
-               let pending = self.pending {
-                self.showToolbar(pending)
+            let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if event.keyCode == 1, mods.contains(.command), mods.contains(.option) {
+                let target = self.pending ?? captureSelection()
+                if let target = target {
+                    self.pending = target
+                    self.showToolbar(target)
+                }
             }
         }
     }

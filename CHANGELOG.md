@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **selection-daemon ⌥⌘S hotkey ignored in immediate mode**: the shortcut now works in any trigger mode (keycode-based, layout-proof, re-captures the selection if needed), and a single-instance guard prevents duplicate processes when both a Login Item and the LaunchAgent start the app.
 - **llm-daemon extraction is grammar-constrained**: `extract_fields` now requests JSON-schema output (verified honored by the router for the daemon model) with a plain-prompt fallback, guaranteeing exact keys and nulls structurally instead of relying on prompt obedience.
 - **`rag/overview.md` frontmatter linked an unrelated VS Code extension**: removed the stray `DanLambiase.lmstudio-copilot-provider` extension id; the upstream repository `link:` remains the only external reference.
 - **`/v1` error bodies were nested under `detail`**: every `/v1` error, including request validation failures, now returns OpenAI's top-level `{"error": {...}}` envelope as `openapi.yaml` documents, so OpenAI SDKs surface the real message; other routes keep FastAPI's `{"detail": ...}`.
