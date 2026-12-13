@@ -14,6 +14,7 @@ ornith-harness ask "how does the circuit breaker open and recover?"
 ornith-harness ask "where did we leave off on the dashboard work?" --json
 ornith-harness draft docs/guides/operations.md "add a note about the harness"
 ornith-harness probe   # tool-call transport (native/raw-text) + reasoning check
+ornith-harness serena --health   # serena version/adapter/projects + health-checks
 python3 utilities/ornith-harness/evals/run.py --repeat 1   # scored ask suite
 ```
 

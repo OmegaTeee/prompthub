@@ -20,6 +20,7 @@ import datetime
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -380,6 +381,201 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
 # split: proposals are cheap, execution is a deliberate switch.
 
 ARCHIVE_PREFIXES = ("docs/architecture/", "docs/superpowers/")
+
+
+def serena_binary() -> str | None:
+    found = shutil.which("serena")
+    if found:
+        return found
+    candidate = Path.home() / ".local/bin/serena"
+    return str(candidate) if candidate.exists() else None
+
+
+def serena_python() -> str | None:
+    binary = serena_binary()
+    if binary:
+        py = Path(os.path.realpath(binary)).parent / "python"
+        if py.exists():
+            return str(py)
+    return None
+
+
+def fleet_serena_projects() -> dict[str, str]:
+    repo = Path(__file__).resolve().parents[2]
+    cfg_path = repo / "app/configs/mcp-servers.json"
+    projects: dict[str, str] = {}
+    try:
+        cfg = json.loads(cfg_path.read_text())
+    except Exception:
+        return projects
+    for name, entry in (cfg.get("servers") or {}).items():
+        if not name.startswith("serena-") or not isinstance(entry, dict):
+            continue
+        args = entry.get("args") or []
+        project = None
+        for i, a in enumerate(args):
+            if a == "--project" and i + 1 < len(args):
+                project = args[i + 1]
+            elif isinstance(a, str) and a.startswith("--project="):
+                project = a.split("=", 1)[1]
+        if project:
+            projects[name.removeprefix("serena-")] = project
+    return projects
+
+
+def parse_serena_project_yml(project_dir: Path) -> dict:
+    info: dict = {"exists": False, "languages": [], "ignored_paths": 0,
+                  "memories": [], "cache_bytes": 0, "index_age_days": None}
+    mem_dir = project_dir / ".serena/memories"
+    cache_dir = project_dir / ".serena/cache"
+    if mem_dir.is_dir():
+        info["memories"] = sorted(p.name for p in mem_dir.glob("*.md"))
+    if cache_dir.is_dir():
+        total, newest = 0, 0.0
+        for p in cache_dir.rglob("*"):
+            if p.is_file():
+                try:
+                    st = p.stat()
+                    total += st.st_size
+                    newest = max(newest, st.st_mtime)
+                except OSError:
+                    pass
+        info["cache_bytes"] = total
+        if newest:
+            info["index_age_days"] = round((time.time() - newest) / 86400, 1)
+    yml = project_dir / ".serena/project.yml"
+    if not yml.is_file():
+        return info
+    info["exists"] = True
+    section = None
+    for line in yml.read_text(errors="ignore").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("language_servers:") or stripped.startswith("languages:"):
+            section = "languages"
+            continue
+        if stripped.startswith("ignored_paths:"):
+            section = "ignored"
+            continue
+        if section and stripped and line[:1] not in (" ", "\t", "-"):
+            section = None
+        if section and stripped.startswith("-"):
+            value = stripped[1:].strip().strip("'\"")
+            if section == "languages":
+                info["languages"].append(value)
+            else:
+                info["ignored_paths"] += 1
+    return info
+
+
+def adapter_check() -> dict:
+    py = serena_python()
+    if not py:
+        return {"registered": None, "error": "serena venv python not found"}
+    snippet = (
+        "import json\n"
+        "from solidlsp.ls_config import LanguageServerRegistry\n"
+        "reg = LanguageServerRegistry.get_instance()\n"
+        "out = {'shell_registered': 'shell' in reg.get_keys()}\n"
+        "if out['shell_registered']:\n"
+        "    ls = reg.resolve('shell')\n"
+        "    out['matcher'] = sorted(ls.get_source_fn_matcher().file_extensions)\n"
+        "    out['implementation'] = ls.get_ls_class().__name__\n"
+        "print(json.dumps(out))\n"
+    )
+    try:
+        proc = subprocess.run([py, "-c", snippet], capture_output=True, text=True, timeout=120)
+        lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+        parsed = json.loads(lines[-1]) if lines else {}
+        return {"registered": bool(parsed.get("shell_registered")),
+                "matcher": parsed.get("matcher"),
+                "implementation": parsed.get("implementation"), "python": py}
+    except Exception as exc:
+        return {"registered": None, "error": str(exc)}
+
+
+def serena_health(binary: str | None, pdir: Path) -> dict:
+    if not binary:
+        return {"status": "no-binary", "seconds": 0}
+    t0 = time.time()
+    try:
+        proc = subprocess.run([binary, "project", "health-check", str(pdir)],
+                              capture_output=True, text=True, timeout=300)
+        combined = (proc.stdout or "") + (proc.stderr or "")
+        ok = proc.returncode == 0 and ("Health check passed" in combined or "✅" in combined)
+        return {"status": "pass" if ok else "fail", "seconds": round(time.time() - t0, 1)}
+    except Exception as exc:
+        return {"status": f"error: {exc}", "seconds": round(time.time() - t0, 1)}
+
+
+def cmd_serena(args) -> int:
+    binary = serena_binary()
+    version = None
+    if binary:
+        try:
+            v = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30)
+            text = (v.stdout or v.stderr).strip()
+            version = text.splitlines()[0] if text else None
+        except Exception:
+            pass
+    fleet_projects = fleet_serena_projects()
+    if args.projects:
+        projects = {}
+        for spec in args.projects:
+            p = Path(spec).expanduser()
+            if p.is_dir():
+                projects[p.name] = str(p)
+            elif spec in fleet_projects:
+                projects[spec] = fleet_projects[spec]
+            else:
+                projects[spec] = str(Path.home() / "workspaces" / spec)
+    else:
+        projects = fleet_projects
+    fleet_status: dict[str, str | None] = {}
+    try:
+        out = http_json("GET", f"{PROMPTHUB_URL}/servers", timeout=15)
+        servers = out.get("servers", out)
+        if isinstance(servers, dict):
+            fleet_status = {k: (v or {}).get("status") for k, v in servers.items()
+                            if k.startswith("serena-")}
+        elif isinstance(servers, list):
+            fleet_status = {s.get("name"): s.get("status") for s in servers
+                            if isinstance(s, dict) and str(s.get("name", "")).startswith("serena-")}
+    except Exception:
+        pass
+
+    rows = []
+    for name in sorted(projects):
+        pdir = Path(projects[name]).expanduser()
+        row = {"name": name, "path": str(pdir),
+               "fleet_status": fleet_status.get(f"serena-{name}"),
+               **parse_serena_project_yml(pdir)}
+        if args.health:
+            row["health"] = serena_health(binary, pdir)
+        rows.append(row)
+    adapter = adapter_check()
+    report = {"serena_binary": binary, "version": version, "adapter": adapter, "projects": rows}
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(f"serena: {version} ({binary})")
+        if adapter.get("registered"):
+            print(f"shell adapter: registered matcher={adapter.get('matcher')} "
+                  f"impl={adapter.get('implementation')}")
+        elif adapter.get("registered") is False:
+            print("shell adapter: NOT REGISTERED — reinstall: uv pip install --python "
+                  "<serena-venv-python> ~/workspaces/dotfiles/scripts/serena-shell-adapter")
+        else:
+            print(f"shell adapter: unknown ({adapter.get('error')})")
+        for r in rows:
+            cache_mb = round(r["cache_bytes"] / 1e6, 1)
+            health = (f" health={r['health']['status']} ({r['health']['seconds']}s)"
+                      if "health" in r else "")
+            print(f"{r['name']}: fleet={r['fleet_status']} ls={r['languages']} "
+                  f"ignored={r['ignored_paths']} cache={cache_mb}MB "
+                  f"index_age={r['index_age_days']}d memories={len(r['memories'])}{health}")
+            if not r["exists"]:
+                print(f"  ! no .serena/project.yml at {r['path']}")
+    return 0
 
 
 def plans_dir() -> Path:
@@ -852,6 +1048,12 @@ def main() -> int:
     p_mode = sub.add_parser("mode", help="show or set persistent harness mode (plan|act)")
     p_mode.add_argument("value", nargs="?", choices=["plan", "act"])
     p_mode.set_defaults(func=cmd_mode)
+
+    p_serena = sub.add_parser("serena", help="serena version/adapter/projects status (read-only)")
+    p_serena.add_argument("projects", nargs="*", help="project names/paths (default: fleet config)")
+    p_serena.add_argument("--health", action="store_true", help="run serena project health-check per project")
+    p_serena.add_argument("--json", action="store_true")
+    p_serena.set_defaults(func=cmd_serena)
 
     p_probe = sub.add_parser("probe", help="tool-call transport + reasoning check")
     p_probe.set_defaults(func=cmd_probe)

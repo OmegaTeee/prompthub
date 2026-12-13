@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Added
 
+- **Ornith harness `serena` subcommand**: read-only report of serena version, shell-adapter registration (dotfiles `serena-shell-adapter` in the uv venv), per-project languages/ignored paths/cache age/memories derived from fleet config, fleet instance status, and optional `--health` health-checks.
 - **Ornith harness clean workflow with plan/act modes**: `ornith-harness clean` inventories stale living docs (≥99 days, archives excluded) with inbound-link counts, a numbered picklist, and a hashed plan file; execution requires an explicit act-mode switch, revalidates content/links/staleness, supports `--dry-run` preview of exact `git rm` commands, is single-use, and auto-reverts to plan mode — plus a full user guide for the harness.
 - **Ornith harness probe, transcripts, and evals**: `probe` reports tool-call transport/reasoning for the configured model (native on llama.cpp b13245), `ask`/`draft` append JSONL transcripts, and `evals/run.py` scores harness answers against `tasks.json` (content/citation/evidence checks, pass@k) — patterns adapted from the MIT ornith-harness repo.
 - **Ornith harness**: `utilities/ornith-harness` CLI (`ask`/`draft`/`status`) gathering memory + RAG + doc-inventory evidence deterministically and synthesizing with Ornith — plus `ornith-memory`/`ornith-rag`/`ornith-docs` skills symlinked into the global agent skill dirs; drafting is read-only via direct cli-coder stdio.

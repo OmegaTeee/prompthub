@@ -144,6 +144,26 @@ directly (installed by `./install.sh` into `~/.claude/skills` +
 - `ornith-rag` — conceptual/code questions with citations; RAG wins on facts
 - `ornith-docs` — stale-doc inventory, draft-don't-apply, cleanup via plan/act
 
+## Serena status
+
+```zsh
+ornith-harness serena                 # version, shell-adapter registration, per-project summary
+ornith-harness serena fontforge --health   # + timed `serena project health-check`
+```
+
+Read-only. Projects default to the PromptHub fleet entries
+(`serena-*` in `app/configs/mcp-servers.json`); positional names/paths
+filter or extend the list. Per project it reports fleet status, language
+servers and ignored-path count from `.serena/project.yml`, cache size and
+index age (newest cache mtime), and memory count — plus whether the
+`shell` adapter is registered in Serena's venv. The adapter itself lives
+at `~/workspaces/dotfiles/scripts/serena-shell-adapter/` (SolidLSP
+entry-point package launching `shell-lsp` for `.sh/.bash/.zsh`); after
+`uv tool upgrade serena-agent` it must be reinstalled into the venv.
+Updating project details still means editing `.serena/project.yml`
+directly, then `serena project index <path>` and restarting the fleet
+instance — this subcommand only reports state.
+
 ## Config & env
 
 | Var | Default | Purpose |
