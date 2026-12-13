@@ -17,6 +17,7 @@ Usage:
 import argparse
 import ast
 import datetime
+import hashlib
 import json
 import os
 import subprocess
@@ -332,6 +333,303 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
     return "\n\n".join(parts)
 
 
+# -- Clean workflow (plan/act modes) ------------------------------------------
+#
+# plan (default): inventory + picklist -> plan JSON. Never mutates.
+# act (explicit): executes an approved plan after revalidation, with
+# --dry-run to preview the exact commands. Mirrors the plan/build agent
+# split: proposals are cheap, execution is a deliberate switch.
+
+ARCHIVE_PREFIXES = ("docs/architecture/", "docs/notes/", "docs/superpowers/")
+
+
+def plans_dir() -> Path:
+    return Path.home() / ".prompthub/ornith-harness/plans"
+
+
+def config_path() -> Path:
+    return Path.home() / ".prompthub/ornith-harness/config.json"
+
+
+def load_config() -> dict:
+    try:
+        return json.loads(config_path().read_text())
+    except Exception:
+        return {}
+
+
+def set_persistent_mode(mode: str) -> None:
+    path = config_path()
+    cfg = load_config()
+    cfg["mode"] = mode
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(cfg, indent=2) + "\n")
+
+
+def effective_mode(cli_mode: str | None = None) -> str:
+    if cli_mode:
+        return cli_mode
+    env = os.environ.get("ORNITH_HARNESS_MODE")
+    if env in ("plan", "act"):
+        return env
+    cfg = load_config().get("mode")
+    return cfg if cfg in ("plan", "act") else "plan"
+
+
+def git_out(workdir: str, argv: list[str]) -> str:
+    try:
+        proc = subprocess.run(["git", *argv], cwd=workdir, capture_output=True,
+                              text=True, timeout=120)
+        return proc.stdout if proc.returncode == 0 else ""
+    except Exception:
+        return ""
+
+
+def tracked_set(workdir: str) -> set[str]:
+    return {line.strip() for line in git_out(workdir, ["ls-files"]).splitlines() if line.strip()}
+
+
+def inbound_links(workdir: str, relpath: str) -> list[str]:
+    hits = git_out(workdir, ["grep", "-l", "-F", "--", relpath]).splitlines()
+    return sorted({h.strip() for h in hits if h.strip() and h.strip() != relpath})
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def parse_selection(spec: str, count: int) -> list[int]:
+    picked: set[int] = set()
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if tok == "all":
+            return list(range(1, count + 1))
+        if "-" in tok:
+            lo_s, _, hi_s = tok.partition("-")
+            lo, hi = int(lo_s), int(hi_s)
+            if not (1 <= lo <= hi <= count):
+                raise ValueError(f"range out of bounds: {tok}")
+            picked.update(range(lo, hi + 1))
+        elif tok.isdigit():
+            n = int(tok)
+            if not (1 <= n <= count):
+                raise ValueError(f"selection out of bounds: {tok}")
+            picked.add(n)
+        else:
+            raise ValueError(f"unparseable selection token: {tok!r}")
+    return sorted(picked)
+
+
+def cmd_mode(args) -> int:
+    if args.value:
+        set_persistent_mode(args.value)
+        print(f"mode set to {args.value} (persistent in {config_path()})")
+        if args.value == "act":
+            print("WARNING: act mode can execute approved clean plans. "
+                  "It auto-reverts to plan after an execution.", file=sys.stderr)
+        return 0
+    print(json.dumps({
+        "effective": effective_mode(),
+        "config": load_config().get("mode"),
+        "env": os.environ.get("ORNITH_HARNESS_MODE"),
+    }, indent=2))
+    return 0
+
+
+def cmd_clean(args) -> int:
+    if args.execute:
+        return clean_execute(args)
+    workdir = str(Path(args.workdir).expanduser().resolve())
+    try:
+        docs = doc_inventory(workdir, max_docs=300)
+    except Exception as exc:
+        print(f"doc inventory failed: {exc}", file=sys.stderr)
+        return 1
+    candidates = []
+    for d in docs:
+        days = d.get("days_since_doc")
+        if not isinstance(days, (int, float)) or days < args.min_days:
+            continue
+        path = d.get("path") or ""
+        if not args.include_archives and any(path.startswith(p) for p in ARCHIVE_PREFIXES):
+            continue
+        candidates.append(d)
+    candidates.sort(key=lambda d: d.get("days_since_doc", 0), reverse=True)
+    if not candidates:
+        print(f"no stale living docs >= {args.min_days} days in {workdir}")
+        return 0
+
+    tracked = tracked_set(workdir)
+    print(f"Stale docs >= {args.min_days}d in {workdir} "
+          f"({len(candidates)}; plan mode — nothing will be deleted):\n")
+    for i, d in enumerate(candidates, 1):
+        path = d.get("path")
+        inb = inbound_links(workdir, path) if path else []
+        d["_inbound"] = inb
+        print(f"{i:>3}. {d.get('days_since_doc')}d  {d.get('size_bytes', '?'):>6}B  "
+              f"links={len(inb)}  {path}")
+    print("\nArchives (docs/architecture, docs/notes, docs/superpowers) excluded; "
+          "pass --include-archives to list them too.")
+    try:
+        spec = args.select or input(
+            "\nSelect numbers (e.g. 1,3,5-8), 'all', or 'q' to quit: ").strip()
+    except EOFError:
+        print("\naborted (no input)")
+        return 1
+    if not spec or spec.lower() == "q":
+        print("aborted — no plan written")
+        return 1
+    try:
+        picked_idx = parse_selection(spec, len(candidates))
+    except ValueError as exc:
+        print(f"invalid selection: {exc}", file=sys.stderr)
+        return 1
+    if not picked_idx:
+        print("aborted — empty selection")
+        return 1
+
+    files = []
+    for i in picked_idx:
+        d = candidates[i - 1]
+        rel = d["path"]
+        abs_path = Path(workdir) / rel
+        files.append({
+            "path": rel,
+            "days_since_doc": d.get("days_since_doc"),
+            "size_bytes": d.get("size_bytes"),
+            "sha256": file_sha256(abs_path),
+            "tracked": rel in tracked,
+            "inbound": d.get("_inbound", []),
+        })
+        print(f"\nselected: {rel} ({d.get('days_since_doc')}d, tracked={rel in tracked})")
+        for link in d.get("_inbound", []):
+            print(f"  linked from: {link}")
+
+    plan_id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-clean"
+    plan = {
+        "id": plan_id,
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "workdir": workdir,
+        "min_days": args.min_days,
+        "include_archives": args.include_archives,
+        "status": "planned",
+        "files": files,
+    }
+    plans_dir().mkdir(parents=True, exist_ok=True)
+    plan_path = plans_dir() / f"{plan_id}.json"
+    plan_path.write_text(json.dumps(plan, indent=2) + "\n")
+    log_transcript({"kind": "clean-plan", "plan": plan_id,
+                    "files": [f["path"] for f in files]})
+    print(f"\nplan written: {plan_path}")
+    print("next: ornith-harness mode act   (or pass --mode act below)")
+    print(f"      ornith-harness clean --execute {plan_id} --dry-run   # preview exact commands")
+    print(f"      ornith-harness clean --execute {plan_id}             # execute (asks first)")
+    return 0
+
+
+def load_plan(plan_id: str) -> Path | None:
+    exact = plans_dir() / f"{plan_id}.json"
+    if exact.is_file():
+        return exact
+    matches = sorted(plans_dir().glob(f"{plan_id}*.json")) if plans_dir().is_dir() else []
+    return matches[0] if matches else None
+
+
+def clean_execute(args) -> int:
+    plan_path = load_plan(args.execute)
+    if plan_path is None:
+        print(f"plan not found: {args.execute} (looked in {plans_dir()})", file=sys.stderr)
+        return 1
+    plan = json.loads(plan_path.read_text())
+    if plan.get("status") == "executed":
+        print(f"plan {plan['id']} already executed; refusing to run twice", file=sys.stderr)
+        return 1
+    mode = effective_mode(args.mode)
+    if mode != "act":
+        print(f"refusing to execute in mode={mode!r}. Switch explicitly:\n"
+              f"  ornith-harness mode act\n"
+              f"  ornith-harness clean --execute {plan['id']} --dry-run", file=sys.stderr)
+        return 1
+
+    workdir = plan["workdir"]
+    try:
+        live = {d.get("path"): d for d in doc_inventory(workdir, max_docs=300)}
+    except Exception:
+        live = {}
+    valid, problems = [], []
+    for f in plan["files"]:
+        rel = f["path"]
+        abs_path = Path(workdir) / rel
+        if not abs_path.is_file():
+            problems.append(f"{rel}: missing")
+            continue
+        if file_sha256(abs_path) != f.get("sha256"):
+            problems.append(f"{rel}: content changed since plan")
+            continue
+        now_inbound = inbound_links(workdir, rel)
+        if sorted(now_inbound) != sorted(f.get("inbound", [])):
+            problems.append(f"{rel}: inbound links changed since plan")
+            continue
+        entry = live.get(rel)
+        if entry is not None and isinstance(entry.get("days_since_doc"), (int, float)) \
+                and entry["days_since_doc"] < plan.get("min_days", 0):
+            problems.append(f"{rel}: no longer stale")
+            continue
+        valid.append(f)
+
+    print(f"plan {plan['id']}: {len(valid)} valid, {len(problems)} skipped")
+    for p in problems:
+        print(f"  ! {p}")
+    if not valid:
+        print("nothing valid to execute")
+        return 1
+    commands = []
+    for f in valid:
+        if f.get("tracked"):
+            commands.append((f["path"], ["git", "-C", workdir, "rm", "-q", "--", f["path"]]))
+        else:
+            commands.append((f["path"], ["rm", "--", str(Path(workdir) / f["path"])]))
+    print("\ncommands:")
+    for _, argv in commands:
+        print("  " + " ".join(argv))
+    if args.dry_run:
+        log_transcript({"kind": "clean-dry-run", "plan": plan["id"],
+                        "files": [f["path"] for f in valid]})
+        print("\ndry run: nothing executed")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("refusing to execute without a TTY confirm; pass --yes", file=sys.stderr)
+            return 1
+        answer = input(f"\nExecute {len(valid)} deletion(s)? [y/N] ").strip().lower()
+        if answer != "y":
+            print("aborted — plan unchanged")
+            return 1
+
+    results = {}
+    for rel, argv in commands:
+        try:
+            proc = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+            results[rel] = "deleted" if proc.returncode == 0 else f"failed: {proc.stderr.strip()[:200]}"
+        except Exception as exc:
+            results[rel] = f"failed: {exc}"
+        print(f"  {results[rel]}: {rel}")
+    plan["status"] = "executed" if all(v == "deleted" for v in results.values()) else "executed-partial"
+    plan["executed_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    plan["results"] = results
+    plan_path.write_text(json.dumps(plan, indent=2) + "\n")
+    log_transcript({"kind": "clean-execute", "plan": plan["id"], "results": results})
+    if load_config().get("mode") == "act":
+        set_persistent_mode("plan")
+        print("mode reverted to plan after execution")
+    print("\nnext steps: review `git status`, commit deletions (+CHANGELOG), deploy "
+          "(prompthub-update.zsh), then RAG syncs automatically on next search "
+          "(or force rag_sync).")
+    return 0 if plan["status"] == "executed" else 1
+
+
 def cmd_ask(args) -> int:
     t0 = time.time()
     query = " ".join(args.query)
@@ -498,6 +796,22 @@ def main() -> int:
     p_draft.add_argument("--workdir", default=DEFAULT_WORKDIR)
     p_draft.add_argument("--full", action="store_true")
     p_draft.set_defaults(func=cmd_draft)
+
+    p_clean = sub.add_parser("clean", help="stale-doc cleanup: plan (default) or --execute a plan in act mode")
+    p_clean.add_argument("--workdir", default=DEFAULT_WORKDIR)
+    p_clean.add_argument("--min-days", type=int, default=99)
+    p_clean.add_argument("--include-archives", action="store_true",
+                         help="include docs/architecture, docs/notes, docs/superpowers")
+    p_clean.add_argument("--select", default="", help="comma/range selection (e.g. 1,3,5-8), skips prompt")
+    p_clean.add_argument("--execute", default="", metavar="PLAN_ID")
+    p_clean.add_argument("--mode", choices=["plan", "act"], default=None)
+    p_clean.add_argument("--dry-run", action="store_true")
+    p_clean.add_argument("--yes", action="store_true", help="skip execution confirmation")
+    p_clean.set_defaults(func=cmd_clean)
+
+    p_mode = sub.add_parser("mode", help="show or set persistent harness mode (plan|act)")
+    p_mode.add_argument("value", nargs="?", choices=["plan", "act"])
+    p_mode.set_defaults(func=cmd_mode)
 
     p_probe = sub.add_parser("probe", help="tool-call transport + reasoning check")
     p_probe.set_defaults(func=cmd_probe)

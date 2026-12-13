@@ -43,6 +43,16 @@ Config via env: `PROMPTHUB_URL` (default `http://localhost:9090`),
 `draft` calls cli-coder `draft_doc_update` and prints the proposal.
 **Read-only by design** — proposals are never applied by this tool.
 
+## Clean workflow (plan/act modes)
+
+`ornith-harness clean` manages stale docs in two phases, mirroring
+OpenCode's plan/build agents: **plan** (default) inventories stale living
+docs (≥99 days, archives excluded), offers a numbered picklist with
+inbound-link counts, and writes a hashed plan file — **act** mode executes
+an approved plan after revalidation, with `--dry-run` printing the exact
+`git rm` commands first. Deletion follow-ups (commit → deploy → RAG sync)
+are printed, never auto-run. Full walkthrough: [USER-GUIDE.md](USER-GUIDE.md).
+
 ## Skills
 
 `skills/` holds three agent skills mirroring the harness protocol —

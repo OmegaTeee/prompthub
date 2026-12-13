@@ -29,6 +29,23 @@ manually*. Ornith (via cli-coder) drafts; it never applies.
    quick, `ornith` for long/technical) and `extract_fields_file` keep raw
    bulk out of the requesting agent's context.
 
+## Cleanup workflow (plan/act modes)
+
+Deleting stale docs is a two-phase, mode-gated flow — never delete files
+ad hoc from an agent session:
+
+1. **Plan** (default mode): `ornith-harness clean` lists stale living docs
+   (≥99 days; archives excluded unless `--include-archives`), pick from the
+   numbered list, and it writes a hashed plan JSON with inbound-link
+   snapshots. Nothing is deleted.
+2. **Execute** (user switches first): the *user* runs
+   `ornith-harness mode act` (or `--mode act`), then
+   `clean --execute <plan-id> --dry-run` to preview exact `git rm` commands,
+   then without `--dry-run` to execute. Execution re-validates hashes,
+   links, and staleness; plans are single-use and auto-revert the mode to
+   plan afterwards. If the user has not switched modes, stop at the plan
+   and report its id — executing deletions yourself is out of bounds.
+
 ## Grounding
 
 For "what do the docs say vs what does the code do" questions, combine this
