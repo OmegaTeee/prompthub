@@ -13,7 +13,15 @@ ornith-harness status
 ornith-harness ask "how does the circuit breaker open and recover?"
 ornith-harness ask "where did we leave off on the dashboard work?" --json
 ornith-harness draft docs/guides/operations.md "add a note about the harness"
+ornith-harness probe   # tool-call transport (native/raw-text) + reasoning check
+python3 utilities/ornith-harness/evals/run.py --repeat 1   # scored ask suite
 ```
+
+`ask`/`draft` append one JSONL entry per run to
+`~/.prompthub/ornith-harness/transcripts.jsonl` (override with
+`ORNITH_HARNESS_TRANSCRIPT`; `--no-transcript` on `ask` disables). The eval
+suite (`evals/tasks.json`) checks answers for expected content, citation
+format, and evidence counts; results land in `evals/results/*.json`.
 
 Config via env: `PROMPTHUB_URL` (default `http://localhost:9090`),
 `LLAMA_ROUTER_URL` (default `http://127.0.0.1:18080`), `ORNITH_MODEL`

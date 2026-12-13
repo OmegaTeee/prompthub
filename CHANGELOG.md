@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Added
 
+- **Ornith harness probe, transcripts, and evals**: `probe` reports tool-call transport/reasoning for the configured model (native on llama.cpp b13245), `ask`/`draft` append JSONL transcripts, and `evals/run.py` scores harness answers against `tasks.json` (content/citation/evidence checks, pass@k) — patterns adapted from the MIT ornith-harness repo.
 - **Ornith harness**: `utilities/ornith-harness` CLI (`ask`/`draft`/`status`) gathering memory + RAG + doc-inventory evidence deterministically and synthesizing with Ornith — plus `ornith-memory`/`ornith-rag`/`ornith-docs` skills symlinked into the global agent skill dirs; drafting is read-only via direct cli-coder stdio.
 - **selection-daemon Quick Paste Window**: ⌥⌘P (or menu-bar item) opens a window pre-filled from the current selection or clipboard, with the action palette as buttons and streamed results inline — the recommended workflow in terminals; Esc or ⌥⌘P again closes it.
 - **selection-daemon**: native Swift menu-bar Selection Assistant backed by the local llama-router (Accessibility selection capture, config-driven actions with per-action model routing, streaming result panel, replace-in-place opt-in) replacing Cherry Studio's Selection Assistant; installed as a launchd login agent.

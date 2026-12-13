@@ -16,6 +16,7 @@ Usage:
 
 import argparse
 import ast
+import datetime
 import json
 import os
 import subprocess
@@ -279,6 +280,26 @@ def cli_coder_stdio_call(tool: str, arguments: dict, timeout: float = 900):
         proc.terminate()
 
 
+def transcript_path() -> Path:
+    override = os.environ.get("ORNITH_HARNESS_TRANSCRIPT")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".prompthub/ornith-harness/transcripts.jsonl"
+
+
+def log_transcript(entry: dict, enabled: bool = True) -> None:
+    if not enabled:
+        return
+    try:
+        path = transcript_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        full = {"ts": datetime.datetime.now(datetime.timezone.utc).isoformat(), **entry}
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(full) + "\n")
+    except Exception as exc:
+        log(f"transcript write failed: {exc}")
+
+
 # -- Commands -----------------------------------------------------------------
 
 def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
@@ -312,6 +333,7 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
 
 
 def cmd_ask(args) -> int:
+    t0 = time.time()
     query = " ".join(args.query)
     notes: list[str] = []
     memory_items, rag_hits, docs = [], [], []
@@ -339,6 +361,12 @@ def cmd_ask(args) -> int:
     user_prompt = f"Question: {query}\n\n{evidence}\n\nAnswer using only the evidence above, with citations."
     log(f"synthesizing with {ORNITH_MODEL} (loaded={ornith_loaded()})")
     answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=args.max_tokens)
+    log_transcript({
+        "kind": "ask", "question": query[:300], "answer_chars": len(answer),
+        "evidence": {"memory": len(memory_items), "rag": len(rag_hits),
+                     "docs": len(docs), "unavailable": notes},
+        "elapsed_s": round(time.time() - t0, 2),
+    }, enabled=not args.no_transcript)
 
     if args.json:
         print(json.dumps({
@@ -363,6 +391,9 @@ def cmd_draft(args) -> int:
     result = cli_coder_stdio_call("draft_doc_update", {
         "path": args.path, "instruction": instruction, "workdir": args.workdir,
     }, timeout=900)
+    _text = result if isinstance(result, str) else json.dumps(result)
+    log_transcript({"kind": "draft", "path": args.path,
+                    "instruction": instruction[:200], "proposal_chars": len(_text)})
     if args.full:
         print(json.dumps(result, indent=2) if not isinstance(result, str) else result)
     else:
@@ -373,6 +404,47 @@ def cmd_draft(args) -> int:
     print("\nREAD-ONLY proposal — not applied. Review the diff, then apply manually "
           "if accepted (update guides in place; never via this tool).")
     return 0
+
+
+def cmd_probe(args) -> int:
+    """One tool-shaped request reporting the live transport (native vs
+    raw-text XML) and reasoning separation for the configured model."""
+    tool = {"type": "function", "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city.",
+        "parameters": {"type": "object", "properties": {
+            "city": {"type": "string", "description": "City name."},
+            "days": {"type": "integer", "description": "Forecast horizon in days."},
+        }, "required": ["city"]},
+    }}
+    payload = {"model": ORNITH_MODEL,
+               "messages": [{"role": "user", "content": "What is the weather in Ahmedabad over the next 3 days?"}],
+               "tools": [tool], "temperature": 0.0, "max_tokens": 1024}
+    try:
+        out = http_json("POST", f"{ROUTER_URL}/v1/chat/completions", payload, timeout=240)
+    except Exception as exc:
+        print(json.dumps({"model": ORNITH_MODEL, "transport": "error", "error": str(exc)}, indent=2))
+        return 1
+    choice = out["choices"][0]
+    msg = choice["message"]
+    content = msg.get("content") or ""
+    if msg.get("tool_calls"):
+        transport = "native"
+        call = msg["tool_calls"][0].get("function", {})
+    elif "<tool_call>" in content:
+        transport = "raw-text"
+        call = content.strip()[:300]
+    else:
+        transport = "none"
+        call = content.strip()[:300]
+    print(json.dumps({
+        "model": ORNITH_MODEL,
+        "transport": transport,
+        "finish_reason": choice.get("finish_reason"),
+        "reasoning_content_chars": len(msg.get("reasoning_content") or ""),
+        "tool_call": call,
+    }, indent=2))
+    return 0 if transport in ("native", "raw-text") else 1
 
 
 def cmd_status(args) -> int:
@@ -416,6 +488,8 @@ def main() -> int:
                        help="scope memory search to one client (default: cross-client)")
     p_ask.add_argument("--max-tokens", type=int, default=1500)
     p_ask.add_argument("--json", action="store_true")
+    p_ask.add_argument("--no-transcript", action="store_true",
+                       help="skip JSONL transcript logging")
     p_ask.set_defaults(func=cmd_ask)
 
     p_draft = sub.add_parser("draft", help="read-only doc update proposal via cli-coder")
@@ -424,6 +498,9 @@ def main() -> int:
     p_draft.add_argument("--workdir", default=DEFAULT_WORKDIR)
     p_draft.add_argument("--full", action="store_true")
     p_draft.set_defaults(func=cmd_draft)
+
+    p_probe = sub.add_parser("probe", help="tool-call transport + reasoning check")
+    p_probe.set_defaults(func=cmd_probe)
 
     p_status = sub.add_parser("status", help="backend health report")
     p_status.set_defaults(func=cmd_status)
