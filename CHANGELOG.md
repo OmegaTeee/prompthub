@@ -53,6 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Removed
 
+- **Stale utility artifacts**: deleted `utilities/docs/models.jsonc` and the `utilities/llama-router.symlink` symlink, neither of which was referenced anywhere in the tracked tree.
 - **Unused PromptHub wiki subsystem**: Removed the stale `docs/wiki/` corpus, its `/wiki-*` Claude commands, and the dedicated migration and link-check scripts.
 - **Open WebUI and Perplexity Desktop clients**: removed their bearer keys from `api-keys.json`, the dashboard's Open WebUI status panel (`/dashboard/open-webui-partial`), and their mentions in the guides.
 - **`obsidian-mcp-tools` and `knowledge-to-action` MCP servers**: dropped from `mcp-servers.json` (neither worked), along with the `@tac0de/knowledge-to-action-mcp` package and the unused disabled `perplexity` and `open-webui` enhancement clients.
