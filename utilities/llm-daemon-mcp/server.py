@@ -78,7 +78,13 @@ settings = Settings.from_env()
 mcp = FastMCP("llm-daemon")
 
 
-async def _chat(model: str, system: str, user: str, max_tokens: int) -> str:
+async def _chat(
+    model: str,
+    system: str,
+    user: str,
+    max_tokens: int,
+    response_format: dict[str, Any] | None = None,
+) -> str:
     """One chat completion against the router; returns message content."""
     payload = {
         "model": model,
@@ -89,6 +95,8 @@ async def _chat(model: str, system: str, user: str, max_tokens: int) -> str:
         "temperature": 0.2,
         "max_tokens": max_tokens,
     }
+    if response_format is not None:
+        payload["response_format"] = response_format
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(settings.timeout_seconds, connect=5.0)
@@ -157,12 +165,39 @@ async def extract_fields(text: str, fields: list[str]) -> dict[str, Any]:
         f"exactly these keys: {', '.join(fields)}. Use null for missing "
         "values. No other text."
     )
-    raw = await _chat(settings.daemon_model, system, text, max_tokens=800)
-    try:
-        return _parse_json_object(raw)
-    except (ValueError, json.JSONDecodeError):
-        logger.warning("extract_fields: unparseable reply: %r", raw[:200])
-        return {"_unparsed": raw}
+    # Prefer grammar-constrained output (router honors JSON schema for the
+    # daemon model — verified 2026-12-13); fall back to plain prompting if
+    # the constrained request fails or returns unparseable output.
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            f: {"type": ["string", "number", "boolean", "null"]} for f in fields
+        },
+        "required": list(fields),
+        "additionalProperties": False,
+    }
+    attempts: list[dict[str, Any] | None] = [
+        {"type": "json_schema", "json_schema": {"name": "extract", "schema": schema}},
+        None,
+    ]
+    raw = ""
+    for response_format in attempts:
+        try:
+            raw = await _chat(
+                settings.daemon_model,
+                system,
+                text,
+                max_tokens=800,
+                response_format=response_format,
+            )
+            return _parse_json_object(raw)
+        except (ValueError, json.JSONDecodeError, RuntimeError) as exc:
+            logger.warning(
+                "extract_fields: attempt with response_format=%s failed: %s",
+                "schema" if response_format else "plain",
+                exc,
+            )
+    return {"_unparsed": raw}
 
 
 @mcp.tool()
