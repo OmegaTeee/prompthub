@@ -26,7 +26,13 @@ struct SelConfig: Codable {
     let trigger: String?
     let opacity: Double?
     let blacklist: [String]?
+    let copyFallback: Bool?
     let actions: [SelAction]
+
+    enum CodingKeys: String, CodingKey {
+        case enabled, trigger, opacity, blacklist, actions
+        case copyFallback = "copy_fallback"
+    }
 }
 
 final class ConfigStore {
@@ -50,7 +56,7 @@ final class ConfigStore {
         {"id":"copy","title":"Copy","symbol":"doc.on.doc","model":"daemon","max_tokens":10,"output":"copy","prompt":""}
         ]}
         """
-        return (try? JSONDecoder().decode(SelConfig.self, from: Data(json.utf8))) ?? SelConfig(enabled: true, trigger: "immediate", opacity: 1.0, blacklist: [], actions: [])
+        return (try? JSONDecoder().decode(SelConfig.self, from: Data(json.utf8))) ?? SelConfig(enabled: true, trigger: "immediate", opacity: 1.0, blacklist: [], copyFallback: nil, actions: [])
     }
 
     func load() {
@@ -75,16 +81,28 @@ final class RouterClient: NSObject, URLSessionDataDelegate {
     var onChunk: ((String) -> Void)?
     var onDone: ((Bool, String) -> Void)?
     private var task: URLSessionDataTask?
+    private var session: URLSession?
     private var buffer = ""
+    private var gotAny = false
+    private var lastModel = "daemon"
+    private var lastPrompt = ""
+    private var lastMaxTokens = 800
 
     func stop() {
         task?.cancel()
         task = nil
+        session?.invalidateAndCancel()
+        session = nil
     }
 
     func stream(model: String, prompt: String, maxTokens: Int) {
         stop()
         buffer = ""
+        gotAny = false
+        lastModel = model
+        lastPrompt = prompt
+        lastMaxTokens = maxTokens
+        NSLog("SelectionDaemon: stream start model=%@ promptChars=%d", model, prompt.count)
         guard let url = URL(string: "http://127.0.0.1:18080/v1/chat/completions") else { return }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
@@ -98,9 +116,47 @@ final class RouterClient: NSObject, URLSessionDataDelegate {
             "stream": true,
         ]
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        let session = URLSession(configuration: .default, delegate: self, delegateQueue: OperationQueue())
-        task = session.dataTask(with: req)
+        session = URLSession(configuration: .default, delegate: self, delegateQueue: OperationQueue())
+        task = session?.dataTask(with: req)
         task?.resume()
+    }
+
+    private func plainFallback() {
+        guard let url = URL(string: "http://127.0.0.1:18080/v1/chat/completions") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 120
+        let body: [String: Any] = [
+            "model": lastModel,
+            "messages": [["role": "user", "content": lastPrompt]],
+            "temperature": 0.2,
+            "max_tokens": lastMaxTokens,
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        NSLog("SelectionDaemon: stream produced no chunks, plain fallback model=%@", lastModel)
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, error in
+            guard let self = self else { return }
+            if let error = error {
+                DispatchQueue.main.async { self.onDone?(false, "⚠️ \(error.localizedDescription)") }
+                return
+            }
+            var content = ""
+            if let data = data,
+               let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let choices = obj["choices"] as? [[String: Any]],
+               let message = choices.first?["message"] as? [String: Any] {
+                content = message["content"] as? String ?? ""
+            }
+            DispatchQueue.main.async {
+                if content.isEmpty {
+                    self.onDone?(false, "⚠️ Empty response from router")
+                } else {
+                    self.onChunk?(content)
+                    self.onDone?(true, "")
+                }
+            }
+        }.resume()
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -116,6 +172,8 @@ final class RouterClient: NSObject, URLSessionDataDelegate {
         if let error = error {
             let msg = error.localizedDescription
             DispatchQueue.main.async { self.onDone?(false, "⚠️ \(msg)") }
+        } else if !gotAny {
+            DispatchQueue.main.async { self.plainFallback() }
         }
     }
 
@@ -131,6 +189,7 @@ final class RouterClient: NSObject, URLSessionDataDelegate {
               let choices = obj["choices"] as? [[String: Any]],
               let delta = choices.first?["delta"] as? [String: Any],
               let content = delta["content"] as? String, !content.isEmpty else { return }
+        gotAny = true
         DispatchQueue.main.async { self.onChunk?(content) }
     }
 }
@@ -162,6 +221,11 @@ func captureSelection() -> Sel? {
     guard let text = axString(element, kAXSelectedTextAttribute),
           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
 
+    let bounds = axBounds(element, text)
+    return Sel(text: text, element: element, app: app.localizedName ?? "", bundleId: app.bundleIdentifier, bounds: bounds)
+}
+
+func axBounds(_ element: AXUIElement, _ text: String) -> CGRect? {
     var bounds: CGRect?
     var range = CFRange(location: 0, length: (text as NSString).length)
     if let rangeValue = AXValueCreate(.cfRange, &range) {
@@ -174,7 +238,50 @@ func captureSelection() -> Sel? {
             }
         }
     }
-    return Sel(text: text, element: element, app: app.localizedName ?? "", bundleId: app.bundleIdentifier, bounds: bounds)
+    return bounds
+}
+
+/// Fallback capture for apps with poor Accessibility text support (many
+/// terminals): saves the clipboard, synthesizes Cmd-C, reads the copied
+/// text, then restores the clipboard. Returns nil when nothing was copied.
+func captureViaCopy() -> Sel? {
+    guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    let pb = NSPasteboard.general
+    let saved: [[NSPasteboard.PasteboardType: Data]] = pb.pasteboardItems?.map { item in
+        var dict: [NSPasteboard.PasteboardType: Data] = [:]
+        for type in item.types {
+            if let data = item.data(forType: type) { dict[type] = data }
+        }
+        return dict
+    } ?? []
+    pb.clearContents()
+    let source = CGEventSource(stateID: .hidSystemState)
+    let down = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: true)
+    let up = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: false)
+    down?.flags = .maskCommand
+    up?.flags = .maskCommand
+    down?.post(tap: .cgSessionEventTap)
+    up?.post(tap: .cgSessionEventTap)
+    Thread.sleep(forTimeInterval: 0.15)
+    let copied = pb.string(forType: .string)
+    if !saved.isEmpty {
+        pb.clearContents()
+        let items: [NSPasteboardItem] = saved.map { dict in
+            let item = NSPasteboardItem()
+            for (type, data) in dict { item.setData(data, forType: type) }
+            return item
+        }
+        pb.writeObjects(items)
+    }
+    guard let text = copied, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    let appElement = AXUIElementCreateApplication(app.processIdentifier)
+    var focused: AnyObject?
+    var element = appElement
+    if AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+       let raw = focused {
+        element = raw as! AXUIElement
+    }
+    return Sel(text: text, element: element, app: app.localizedName ?? "", bundleId: app.bundleIdentifier, bounds: axBounds(element, text))
 }
 
 func axv(_ value: AnyObject) -> AXValue {
@@ -209,6 +316,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
     var trustItem: NSMenuItem?
     var lastTrust: Bool?
+    var wasDragging = false
 
     var trigger: String { cfg.config.trigger ?? "immediate" }
     var opacity: CGFloat { CGFloat(cfg.config.opacity ?? 1.0) }
@@ -286,6 +394,12 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.hideToolbar()
             }
         }
+        NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged]) { [weak self] event in
+            guard let self = self else { return }
+            if self.trigger == "command", !event.modifierFlags.contains(.command) {
+                self.hideToolbar()
+            }
+        }
         NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             guard let self = self else { return }
             if event.keyCode == 53 { // Esc
@@ -295,9 +409,10 @@ final class Controller: NSObject, NSApplicationDelegate {
             }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             if event.keyCode == 1, mods.contains(.command), mods.contains(.option) {
-                let target = self.pending ?? captureSelection()
+                let target = self.pending ?? captureSelection() ?? captureViaCopy()
                 if let target = target {
                     self.pending = target
+                    self.lastText = target.text
                     self.showToolbar(target)
                 }
             }
@@ -316,7 +431,18 @@ final class Controller: NSObject, NSApplicationDelegate {
                 : "Accessibility: Not Granted (remove + re-add app in Settings)"
         }
         guard enabledState else { hideToolbar(); return }
-        guard let sel = captureSelection() else {
+        var sel = captureSelection()
+        if sel == nil {
+            if NSEvent.pressedMouseButtons != 0 {
+                wasDragging = true
+            } else if wasDragging {
+                wasDragging = false
+                if cfg.config.copyFallback ?? true {
+                    sel = captureViaCopy()
+                }
+            }
+        }
+        guard let sel = sel else {
             hideToolbar()
             lastText = nil
             pending = nil
@@ -326,12 +452,18 @@ final class Controller: NSObject, NSApplicationDelegate {
             hideToolbar()
             return
         }
+        let commandDown = NSEvent.modifierFlags.contains(.command)
         if sel.text != lastText {
             lastText = sel.text
             pending = sel
             if trigger == "immediate" {
                 showToolbar(sel)
+            } else if trigger == "command" && commandDown {
+                showToolbar(sel)
             }
+        } else if trigger == "command" && commandDown && toolbar == nil {
+            pending = sel
+            showToolbar(sel)
         }
     }
 
@@ -408,6 +540,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc func actionClicked(_ sender: NSButton) {
+        NSLog("SelectionDaemon: toolbar button clicked tag=\(sender.tag)")
         let actions = cfg.config.actions
         guard actions.indices.contains(sender.tag) else { return }
         run(actions[sender.tag])
@@ -479,7 +612,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     func showResultPanel(ask: Bool) {
         if let existing = result {
             askField?.isHidden = !ask
-            existing.orderFront(nil)
+            existing.orderFrontRegardless()
             return
         }
         let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380),
@@ -490,7 +623,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces]
         panel.alphaValue = opacity
         panel.minSize = NSSize(width: 320, height: 200)
-        _ = panel.setFrameAutosaveName("SelectionDaemonResult")
+        // No frame autosave: a stale saved frame can strand the panel
+        // off-screen. Placement is clamped to the visible frame below.
 
         let content = NSView()
         panel.contentView = content
@@ -546,11 +680,16 @@ final class Controller: NSObject, NSApplicationDelegate {
             bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8),
         ])
 
-        if panel.frame.width == 560 && panel.frame.origin == .zero {
-            let mouse = NSEvent.mouseLocation
-            panel.setFrameOrigin(NSPoint(x: max(mouse.x - 280, 0), y: max(mouse.y - 340, 0)))
+        let mouse = NSEvent.mouseLocation
+        var origin = NSPoint(x: mouse.x - 280, y: mouse.y - 340)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
+            let vf = screen.visibleFrame
+            origin.x = min(max(origin.x, vf.minX + 8), max(vf.minX + 8, vf.maxX - 568))
+            origin.y = min(max(origin.y, vf.minY + 8), max(vf.minY + 8, vf.maxY - 388))
         }
-        panel.orderFront(nil)
+        panel.setFrameOrigin(origin)
+        panel.orderFrontRegardless()
+        NSLog("SelectionDaemon: result panel shown at \(origin.x),\(origin.y)")
         result = panel
     }
 

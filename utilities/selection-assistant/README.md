@@ -24,8 +24,13 @@ SelectionDaemon → on. (The app prompts on first launch.)
 `~/.config/selection-daemon/actions.json` (edit, then use the menu-bar
 icon → *Reload Actions*):
 
-- `enabled`, `trigger` (`immediate` | `shortcut` = ⌥⌘S after selecting),
-  `opacity`, `blacklist` (bundle IDs where the toolbar never appears)
+- `enabled`, `trigger` (`immediate` = toolbar on every selection |
+  `command` = hold ⌘ while/after selecting, releases hide it |
+  `shortcut` = ⌥⌘S after selecting; ⌥⌘S also works in the other modes),
+  `opacity`, `blacklist` (bundle IDs where the toolbar never appears),
+  `copy_fallback` (when Accessibility returns no text — many terminals —
+  automatically capture via a synthetic Cmd-C on mouse-drag end, restoring
+  your clipboard afterwards)
 - `actions[]`: `{id, title, symbol (SF Symbol), prompt, model, max_tokens,
   output, url_template}` — prompt templates support `{{selection}}` and
   `{{app}}`; `model` is a llama-router alias (`daemon`, `ornith`, `qwopus`,

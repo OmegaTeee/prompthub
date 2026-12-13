@@ -74,6 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **selection-daemon actions and terminal support**: result panel no longer uses frame autosave (could strand it off-screen), streaming requests retain their URLSession with a plain-request fallback, a hold-⌘ trigger mode was added, and AX-poor terminals are captured via drag-end Cmd-C fallback with clipboard restore.
 - **selection-daemon visibility of Accessibility trust**: the app now logs trust transitions and shows Accessibility state in its menu, diagnosing the silent capture failure after reinstalls (ad-hoc signature changes revoke the grant until the app is removed + re-added in Settings).
 - **selection-daemon ⌥⌘S hotkey ignored in immediate mode**: the shortcut now works in any trigger mode (keycode-based, layout-proof, re-captures the selection if needed), and a single-instance guard prevents duplicate processes when both a Login Item and the LaunchAgent start the app.
 - **llm-daemon extraction is grammar-constrained**: `extract_fields` now requests JSON-schema output (verified honored by the router for the daemon model) with a plain-prompt fallback, guaranteeing exact keys and nulls structurally instead of relying on prompt obedience.
