@@ -21,7 +21,6 @@
   "[jinja-html]": {
     "editor.defaultFormatter": "monosans.djlint"
   },
-  "pylint.cwd": "${workspaceFolder}/app/",
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,
@@ -30,8 +29,6 @@
     }
   },
   "ruff.configuration": "${workspaceFolder}/app/pyproject.toml",
-  "ruff.cwd": "${workspaceFolder}/app",
-
   // ── Editor preferences ──────────────────────────────────
   "terminal.integrated.cwd": "${workspaceFolder}/app",
   "terminal.integrated.enablePersistentSessions": true,
@@ -44,25 +41,17 @@
     "**/.mypy_cache": true,
     "app/.env.example": true,
     "app/configs/api-keys.json.example": true,
-    ".mcp.local.json.example": true,
-    "**/clients": true,
-    "**/clients/**": true,
-    "**/scripts/launch-agents": true,
-    "**/scripts/launch-agents/**": true
+    ".mcp.local.json.example": true
   },
   "search.exclude": {
     "app/.env.example": true,
     "app/configs/api-keys.json.example": true,
-    ".mcp.local.json.example": true,
-    "**/clients/**": true,
-    "**/scripts/launch-agents/**": true
+    ".mcp.local.json.example": true
   },
   "files.watcherExclude": {
     "app/.env.example": true,
     "app/configs/api-keys.json.example": true,
-    ".mcp.local.json.example": true,
-    "**/clients/**": true,
-    "**/scripts/launch-agents/**": true
+    ".mcp.local.json.example": true
   },
   "chat.mcp.serverSampling": {
     "prompthub/bridge": {
@@ -70,7 +59,6 @@
     }
   },
   "chat.tools.terminal.autoApprove": {
-    "${workspaceFolder}/app/.venv/bin/python": true
-  },
-  "markdown.styles": [".vscode/markdown.css"]
+    "${workspaceFolder}": true
+  }
 }
