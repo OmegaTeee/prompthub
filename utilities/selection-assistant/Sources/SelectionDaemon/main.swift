@@ -1,0 +1,578 @@
+import AppKit
+import ApplicationServices
+import Foundation
+
+// MARK: - Config
+
+struct SelAction: Codable {
+    let id: String
+    let title: String
+    let symbol: String?
+    let prompt: String
+    let model: String?
+    let maxTokens: Int?
+    let output: String?
+    let urlTemplate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, symbol, prompt, model, output
+        case maxTokens = "max_tokens"
+        case urlTemplate = "url_template"
+    }
+}
+
+struct SelConfig: Codable {
+    let enabled: Bool?
+    let trigger: String?
+    let opacity: Double?
+    let blacklist: [String]?
+    let actions: [SelAction]
+}
+
+final class ConfigStore {
+    let dirURL: URL
+    private(set) var config: SelConfig
+
+    init() {
+        dirURL = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".config/selection-daemon")
+        config = ConfigStore.decodeDefault()
+        load()
+    }
+
+    private static func decodeDefault() -> SelConfig {
+        let json = """
+        {"enabled":true,"trigger":"immediate","opacity":1.0,"blacklist":[],"actions":[
+        {"id":"translate","title":"Translate","symbol":"character.bubble","model":"daemon","max_tokens":800,"output":"view","prompt":"Detect the language. If English, translate to German; otherwise translate to English. Reply with only the translation:\\n\\n{{selection}}"},
+        {"id":"explain","title":"Explain","symbol":"lightbulb","model":"daemon","max_tokens":800,"output":"view","prompt":"Explain this clearly and concisely:\\n\\n{{selection}}"},
+        {"id":"summarize","title":"Summarize","symbol":"text.alignleft","model":"daemon","max_tokens":800,"output":"view","prompt":"Summarize this in at most 3 sentences. Reply with only the summary:\\n\\n{{selection}}"},
+        {"id":"search","title":"Search","symbol":"magnifyingglass","model":"daemon","max_tokens":10,"output":"openurl","url_template":"https://www.google.com/search?q={{selection}}","prompt":""},
+        {"id":"copy","title":"Copy","symbol":"doc.on.doc","model":"daemon","max_tokens":10,"output":"copy","prompt":""}
+        ]}
+        """
+        return (try? JSONDecoder().decode(SelConfig.self, from: Data(json.utf8))) ?? SelConfig(enabled: true, trigger: "immediate", opacity: 1.0, blacklist: [], actions: [])
+    }
+
+    func load() {
+        let file = dirURL.appendingPathComponent("actions.json")
+        if !FileManager.default.fileExists(atPath: file.path) {
+            try? FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+            if let data = try? JSONEncoder().encode(config) {
+                try? data.write(to: file)
+            }
+            return
+        }
+        if let data = try? Data(contentsOf: file),
+           let decoded = try? JSONDecoder().decode(SelConfig.self, from: data) {
+            config = decoded
+        }
+    }
+}
+
+// MARK: - Router streaming client
+
+final class RouterClient: NSObject, URLSessionDataDelegate {
+    var onChunk: ((String) -> Void)?
+    var onDone: ((Bool, String) -> Void)?
+    private var task: URLSessionDataTask?
+    private var buffer = ""
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+
+    func stream(model: String, prompt: String, maxTokens: Int) {
+        stop()
+        buffer = ""
+        guard let url = URL(string: "http://127.0.0.1:18080/v1/chat/completions") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 180
+        let body: [String: Any] = [
+            "model": model,
+            "messages": [["role": "user", "content": prompt]],
+            "temperature": 0.2,
+            "max_tokens": maxTokens,
+            "stream": true,
+        ]
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        let session = URLSession(configuration: .default, delegate: self, delegateQueue: OperationQueue())
+        task = session.dataTask(with: req)
+        task?.resume()
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        buffer += String(data: data, encoding: .utf8) ?? ""
+        while let nl = buffer.firstIndex(of: "\n") {
+            let line = String(buffer[..<nl])
+            buffer = String(buffer[buffer.index(after: nl)...])
+            handle(line)
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error = error {
+            let msg = error.localizedDescription
+            DispatchQueue.main.async { self.onDone?(false, "⚠️ \(msg)") }
+        }
+    }
+
+    private func handle(_ line: String) {
+        guard line.hasPrefix("data:") else { return }
+        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+        if payload == "[DONE]" {
+            DispatchQueue.main.async { self.onDone?(true, "") }
+            return
+        }
+        guard let data = payload.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let choices = obj["choices"] as? [[String: Any]],
+              let delta = choices.first?["delta"] as? [String: Any],
+              let content = delta["content"] as? String, !content.isEmpty else { return }
+        DispatchQueue.main.async { self.onChunk?(content) }
+    }
+}
+
+// MARK: - Selection capture (Accessibility)
+
+struct Sel {
+    var text: String
+    var element: AXUIElement
+    var app: String
+    var bundleId: String?
+    var bounds: CGRect?
+}
+
+func axString(_ element: AXUIElement, _ attribute: String) -> String? {
+    var value: AnyObject?
+    guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+    return value as? String
+}
+
+func captureSelection() -> Sel? {
+    guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    let appElement = AXUIElementCreateApplication(app.processIdentifier)
+    var focused: AnyObject?
+    guard AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+          let rawFocused = focused else { return nil }
+    let element = rawFocused as! AXUIElement
+    if axString(element, kAXRoleAttribute) == "AXSecureTextField" { return nil }
+    guard let text = axString(element, kAXSelectedTextAttribute),
+          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+
+    var bounds: CGRect?
+    var range = CFRange(location: 0, length: (text as NSString).length)
+    if let rangeValue = AXValueCreate(.cfRange, &range) {
+        var out: AnyObject?
+        if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, rangeValue, &out) == .success,
+           let axValue = out {
+            var rect = CGRect.zero
+            if AXValueGetValue(axv(axValue), .cgRect, &rect) {
+                bounds = rect
+            }
+        }
+    }
+    return Sel(text: text, element: element, app: app.localizedName ?? "", bundleId: app.bundleIdentifier, bounds: bounds)
+}
+
+func axv(_ value: AnyObject) -> AXValue {
+    return value as! AXValue
+}
+
+// MARK: - Panels
+
+final class FloatingPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+// MARK: - Controller
+
+final class Controller: NSObject, NSApplicationDelegate {
+    let cfg = ConfigStore()
+    var enabledState = true
+    var timer: Timer?
+    var lastText: String?
+    var pending: Sel?
+    var toolbar: FloatingPanel?
+    var result: FloatingPanel?
+    var textView: NSTextView?
+    var askField: NSTextField?
+    var replaceBtn: NSButton?
+    var pinned = false
+    var current: SelAction?
+    var currentSel: Sel?
+    var resultText = ""
+    let router = RouterClient()
+    var statusItem: NSStatusItem?
+
+    var trigger: String { cfg.config.trigger ?? "immediate" }
+    var opacity: CGFloat { CGFloat(cfg.config.opacity ?? 1.0) }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        enabledState = cfg.config.enabled ?? true
+        router.onChunk = { [weak self] chunk in self?.appendResult(chunk) }
+        router.onDone = { [weak self] ok, msg in self?.finishStream(ok: ok, msg: msg) }
+        setupStatusItem()
+        let options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        installMonitors()
+        timer = Timer.scheduledTimer(timeInterval: 0.3, target: self, selector: #selector(poll), userInfo: nil, repeats: true)
+    }
+
+    // Status item / menu
+
+    func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName: "text.magnifyingglass", accessibilityDescription: "Selection Daemon")
+        let menu = NSMenu()
+        let toggle = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled(_:)), keyEquivalent: "")
+        toggle.target = self
+        toggle.state = enabledState ? .on : .off
+        menu.addItem(toggle)
+        let reload = NSMenuItem(title: "Reload Actions", action: #selector(reloadActions), keyEquivalent: "")
+        reload.target = self
+        menu.addItem(reload)
+        let openCfg = NSMenuItem(title: "Open Config Folder", action: #selector(openConfig), keyEquivalent: "")
+        openCfg.target = self
+        menu.addItem(openCfg)
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: "Quit Selection Daemon", action: #selector(quitApp), keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc func toggleEnabled(_ sender: NSMenuItem) {
+        enabledState.toggle()
+        sender.state = enabledState ? .on : .off
+        if !enabledState { hideToolbar() }
+    }
+
+    @objc func reloadActions() { cfg.load() }
+
+    @objc func openConfig() { NSWorkspace.shared.open(cfg.dirURL) }
+
+    @objc func quitApp() { NSApp.terminate(nil) }
+
+    // Monitors
+
+    func installMonitors() {
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self = self else { return }
+            let point = NSEvent.mouseLocation
+            if let result = self.result, result.isVisible, !self.pinned, !result.frame.contains(point) {
+                self.closeResult()
+            }
+            if let toolbar = self.toolbar, toolbar.isVisible, !toolbar.frame.contains(point) {
+                self.hideToolbar()
+            }
+        }
+        NSEvent.addGlobalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            guard let self = self else { return }
+            if event.keyCode == 53 { // Esc
+                self.hideToolbar()
+                if !self.pinned { self.closeResult() }
+                return
+            }
+            if self.trigger == "shortcut",
+               event.modifierFlags.contains(.command),
+               event.modifierFlags.contains(.option),
+               event.charactersIgnoringModifiers?.lowercased() == "s",
+               let pending = self.pending {
+                self.showToolbar(pending)
+            }
+        }
+    }
+
+    // Polling
+
+    @objc func poll() {
+        guard enabledState else { hideToolbar(); return }
+        guard let sel = captureSelection() else {
+            hideToolbar()
+            lastText = nil
+            pending = nil
+            return
+        }
+        if let bid = sel.bundleId, (cfg.config.blacklist ?? []).contains(bid) {
+            hideToolbar()
+            return
+        }
+        if sel.text != lastText {
+            lastText = sel.text
+            pending = sel
+            if trigger == "immediate" {
+                showToolbar(sel)
+            }
+        }
+    }
+
+    // Toolbar
+
+    func hideToolbar() {
+        toolbar?.close()
+        toolbar = nil
+    }
+
+    func showToolbar(_ sel: Sel) {
+        hideToolbar()
+        let actions = cfg.config.actions
+        guard !actions.isEmpty else { return }
+        let btn: CGFloat = 34
+        let height: CGFloat = 44
+        let width = CGFloat(actions.count) * (btn + 4) + 16
+        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                                  styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .popUpMenu
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        content.wantsLayer = true
+        content.layer?.cornerRadius = 10
+        content.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(opacity).cgColor
+        panel.contentView = content
+
+        let stack = NSStackView()
+        stack.orientation = .horizontal
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+        ])
+
+        for (index, action) in actions.enumerated() {
+            let button = NSButton()
+            button.bezelStyle = .rounded
+            button.image = NSImage(systemSymbolName: action.symbol ?? "text.cursor", accessibilityDescription: action.title)
+            button.imagePosition = .imageOnly
+            button.toolTip = action.title
+            button.tag = index
+            button.target = self
+            button.action = #selector(actionClicked(_:))
+            button.widthAnchor.constraint(equalToConstant: btn).isActive = true
+            button.heightAnchor.constraint(equalToConstant: btn).isActive = true
+            stack.addArrangedSubview(button)
+        }
+
+        var x: CGFloat
+        var y: CGFloat
+        if let bounds = sel.bounds {
+            let screenH = NSScreen.screens.map { $0.frame.maxY }.max() ?? 900
+            x = bounds.minX
+            y = screenH - bounds.maxY - height - 6
+        } else {
+            let mouse = NSEvent.mouseLocation
+            x = mouse.x
+            y = mouse.y - height - 10
+        }
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: x, y: y)) }) ?? NSScreen.main
+        if let frame = screen?.frame {
+            x = min(max(x, frame.minX + 4), max(frame.minX + 4, frame.maxX - width - 4))
+            y = max(y, frame.minY + 4)
+        }
+        panel.setFrameOrigin(NSPoint(x: x, y: y))
+        panel.orderFront(nil)
+        toolbar = panel
+    }
+
+    @objc func actionClicked(_ sender: NSButton) {
+        let actions = cfg.config.actions
+        guard actions.indices.contains(sender.tag) else { return }
+        run(actions[sender.tag])
+    }
+
+    // Actions
+
+    func render(_ template: String, _ sel: Sel) -> String {
+        template
+            .replacingOccurrences(of: "{{selection}}", with: sel.text)
+            .replacingOccurrences(of: "{{app}}", with: sel.app)
+    }
+
+    func run(_ action: SelAction) {
+        guard let sel = pending ?? currentSel else { return }
+        current = action
+        currentSel = sel
+        hideToolbar()
+        let output = action.output ?? "view"
+        switch output {
+        case "copy":
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(sel.text, forType: .string)
+        case "openurl":
+            let tpl = action.urlTemplate ?? ""
+            let query = sel.text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? sel.text
+            if let url = URL(string: tpl.replacingOccurrences(of: "{{selection}}", with: query)) {
+                NSWorkspace.shared.open(url)
+            }
+        case "ask":
+            showResultPanel(ask: true)
+            resultText = ""
+            textView?.string = ""
+            askField?.stringValue = ""
+            askField?.becomeFirstResponder()
+        default:
+            showResultPanel(ask: false)
+            replaceBtn?.isHidden = output != "replace"
+            startStream(prompt: render(action.prompt, sel))
+        }
+    }
+
+    func startStream(prompt: String) {
+        resultText = ""
+        textView?.string = ""
+        let model = current?.model ?? "daemon"
+        let maxTokens = current?.maxTokens ?? 800
+        router.stream(model: model, prompt: prompt, maxTokens: maxTokens)
+    }
+
+    func appendResult(_ chunk: String) {
+        resultText += chunk
+        guard let textView = textView else { return }
+        textView.string = resultText
+        let len = (resultText as NSString).length
+        textView.scrollRangeToVisible(NSRange(location: max(0, len - 1), length: 0))
+    }
+
+    func finishStream(ok: Bool, msg: String) {
+        if !ok && resultText.isEmpty {
+            textView?.string = msg
+            resultText = msg
+        }
+    }
+
+    // Result panel
+
+    func showResultPanel(ask: Bool) {
+        if let existing = result {
+            askField?.isHidden = !ask
+            existing.orderFront(nil)
+            return
+        }
+        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380),
+                                  styleMask: [.titled, .closable, .resizable, .nonactivatingPanel],
+                                  backing: .buffered, defer: false)
+        panel.title = "SelectionDaemon"
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces]
+        panel.alphaValue = opacity
+        panel.minSize = NSSize(width: 320, height: 200)
+        _ = panel.setFrameAutosaveName("SelectionDaemonResult")
+
+        let content = NSView()
+        panel.contentView = content
+
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .noBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        let tv = NSTextView()
+        tv.isEditable = false
+        tv.isRichText = false
+        tv.font = NSFont.systemFont(ofSize: 13)
+        tv.textContainerInset = NSSize(width: 8, height: 8)
+        scroll.documentView = tv
+        textView = tv
+
+        let field = NSTextField()
+        field.placeholderString = "Ask about the selection…"
+        field.target = self
+        field.action = #selector(askSubmitted)
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.isHidden = !ask
+        askField = field
+
+        let bar = NSStackView()
+        bar.orientation = .horizontal
+        bar.spacing = 8
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        let copyBtn = NSButton(title: "Copy", target: self, action: #selector(copyResult))
+        let replBtn = NSButton(title: "Replace", target: self, action: #selector(replaceResult))
+        replBtn.isHidden = true
+        replaceBtn = replBtn
+        let pinBtn = NSButton(title: "Pin", target: self, action: #selector(togglePin(_:)))
+        pinBtn.setButtonType(.toggle)
+        let closeBtn = NSButton(title: "Close", target: self, action: #selector(closeResult))
+        bar.addArrangedSubview(copyBtn)
+        bar.addArrangedSubview(replBtn)
+        bar.addArrangedSubview(pinBtn)
+        bar.addArrangedSubview(closeBtn)
+
+        content.addSubview(field)
+        content.addSubview(scroll)
+        content.addSubview(bar)
+        NSLayoutConstraint.activate([
+            field.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            field.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
+            field.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+            scroll.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+            scroll.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
+            bar.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
+            bar.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8),
+        ])
+
+        if panel.frame.width == 560 && panel.frame.origin == .zero {
+            let mouse = NSEvent.mouseLocation
+            panel.setFrameOrigin(NSPoint(x: max(mouse.x - 280, 0), y: max(mouse.y - 340, 0)))
+        }
+        panel.orderFront(nil)
+        result = panel
+    }
+
+    @objc func askSubmitted() {
+        guard let sel = currentSel, let question = askField?.stringValue, !question.isEmpty else { return }
+        let prompt = "Question: \(question)\n\nContext (selected text from \(sel.app)):\n\(sel.text)"
+        startStream(prompt: prompt)
+    }
+
+    @objc func copyResult() {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(resultText, forType: .string)
+    }
+
+    @objc func replaceResult() {
+        guard let sel = currentSel else { return }
+        let err = AXUIElementSetAttributeValue(sel.element, kAXSelectedTextAttribute as CFString, resultText as CFString)
+        if err == .success {
+            closeResult()
+        } else {
+            textView?.string = resultText + "\n\n⚠️ Replace failed in this app (AXSelectedText not writable)."
+        }
+    }
+
+    @objc func togglePin(_ sender: NSButton) {
+        pinned.toggle()
+        sender.state = pinned ? .on : .off
+    }
+
+    @objc func closeResult() {
+        router.stop()
+        result?.close()
+        result = nil
+        textView = nil
+        askField = nil
+        replaceBtn = nil
+        pinned = false
+        resultText = ""
+    }
+}
+
+// MARK: - Main
+
+let app = NSApplication.shared
+let controller = Controller()
+app.delegate = controller
+app.run()
