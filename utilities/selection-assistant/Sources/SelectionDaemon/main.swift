@@ -660,7 +660,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     // MARK: - Quick Paste Window
 
     func buildQuickPanel() {
-        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 540),
+        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 540),
                                   styleMask: [.titled, .closable, .resizable],
                                   backing: .buffered, defer: false)
         panel.title = "SelectionDaemon Quick Paste"
@@ -732,14 +732,15 @@ final class Controller: NSObject, NSApplicationDelegate {
         for (index, action) in quickActions.enumerated() {
             let button = NSButton()
             button.bezelStyle = .rounded
+            button.title = action.title
+            button.font = NSFont.systemFont(ofSize: 11)
             button.image = NSImage(systemSymbolName: action.symbol ?? "text.cursor", accessibilityDescription: action.title)
-            button.imagePosition = .imageOnly
+            button.imagePosition = .imageLeading
             button.toolTip = action.title
             button.tag = index
             button.target = self
             button.action = #selector(quickActionClicked(_:))
-            button.widthAnchor.constraint(equalToConstant: 34).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 30).isActive = true
             bar.addArrangedSubview(button)
         }
     }
@@ -765,10 +766,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         streamTarget = .quick
         guard let panel = quickPanel else { return }
         let mouse = NSEvent.mouseLocation
-        var origin = NSPoint(x: mouse.x - 320, y: mouse.y - 470)
+        var origin = NSPoint(x: mouse.x - 360, y: mouse.y - 470)
         if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
             let vf = screen.visibleFrame
-            origin.x = min(max(origin.x, vf.minX + 8), max(vf.minX + 8, vf.maxX - 648))
+            origin.x = min(max(origin.x, vf.minX + 8), max(vf.minX + 8, vf.maxX - 728))
             origin.y = min(max(origin.y, vf.minY + 8), max(vf.minY + 8, vf.maxY - 548))
         }
         panel.setFrameOrigin(origin)
