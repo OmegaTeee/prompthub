@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Removed
 
+- **Stale notes plans removed after salvage**: deleted five superseded `docs/notes/plans/` files (dashboard review/tech-overview duplicates, llmpm/vLLM migration overtaken by the llama.cpp router, shipped progressive-disclosure plan, ops-MCP requirements superseded by cli-coder/RAG); still-valuable features were salvaged into `docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`, and living inbound links (TODOS, glossary, ADR-008) were repointed.
 - **Trimmed llama-router model presets**: removed the `lfm26`, `nemotron`, and `deepseek` preset sections and deleted their GGUF repos (15.2 GB freed); the router now serves five core aliases plus the LFM3 trial preset, with `bge-small` retained for LM Studio embeddings.
 - **Stale utility artifacts**: deleted `utilities/docs/models.jsonc` and the `utilities/llama-router.symlink` symlink, neither of which was referenced anywhere in the tracked tree.
 - **Unused PromptHub wiki subsystem**: Removed the stale `docs/wiki/` corpus, its `/wiki-*` Claude commands, and the dedicated migration and link-check scripts.
@@ -78,6 +79,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **ornith-harness latest-docs relevance**: `ask` now prefers recency when the question asks for latest/recent (age tie-breaks otherwise), inventories up to 300 docs instead of 80, and attaches daemon-engine summaries to top doc picks so answers describe content, not just filenames; covered by a new `latest-plans` eval task.
+- **ornith-harness clean dry-run in plan mode**: `--execute --dry-run` previews exact deletion commands without act mode; act gates only real execution.
 - **Ornith preset context-shift guard**: added `no-context-shift = true` to the ornith preset (hybrid-SSM corruption near the context limit; adapted from the MIT ornith-harness models.yaml notes).
 - **cli-coder fleet timeout**: raised `proxy_timeout` to 900s so Ornith-backed cli-coder tools no longer die at the 30s bridge default.
 - **selection-daemon hotkeys swallowed by CGEventTap**: ⌥⌘P/⌥⌘S are intercepted at head-insert session tap and consumed, so Cmd-P no longer leaks Print to the frontmost app (NSEvent monitors cannot swallow events); toolbar placement fixed for multi-display (AX bounds use the main screen's origin; zero-rect bounds fall back to cursor) and the Enabled toggle now persists to config.

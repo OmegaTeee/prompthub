@@ -48,7 +48,7 @@ Three things converged: (a) the distilled set has been the script's `daemon` pro
 
 Two threads tracked separately:
 
-- **vLLM for the daemon serving layer** — distilled 4B's concurrent-request workload is exactly what vLLM is for. The safetensors path that PR #46 added makes this a switch of inference backend, not a re-download. See [`docs/notes/plans/idea-llmpm-vllm-migration.md`](../notes/plans/idea-llmpm-vllm-migration.md).
+- **vLLM for the daemon serving layer** — distilled 4B's concurrent-request workload is exactly what vLLM is for. The safetensors path that PR #46 added makes this a switch of inference backend, not a re-download. See [`docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`](../superpowers/plans/2026-12-13-salvaged-notes-plan-features.md) (salvaged 2026-12-13; original note deleted as stale).
 - **Per-client `model:` field cleanup** — most clients in `enhancement-rules.json` still have an explicit `model: "qwen3-4b-instruct-2507"` line that overrides the new default. That's not wrong (it pins them to vanilla on purpose, opt-out from the new daemon), but it means the daemon flip only affects clients with no explicit `model`. Worth a separate audit later: should those per-client pins migrate to `model_profile: "instruct"` (named opt-out) or be removed entirely (so they pick up the new daemon)?
 
 ## Update 2026-05-25 — Per-Client Model Profiles (Opt-In)

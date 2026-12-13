@@ -4,7 +4,7 @@
 
 ### Progressive Tool Disclosure (priority: high)
 
-> **Plan:** [`docs/notes/plans/progressive-tool-disclosure.md`](docs/notes/plans/progressive-tool-disclosure.md)
+> **Plan:** shipped as PRs #31–#33 (see CHANGELOG); optional Phase 3 salvaged into `docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`.
 > **Depends on:** Agent-Initiated Server Start.
 > **Context:** PromptHub is a router + enhancement middleware rather than a gateway, but lazy-loading tools still reduces tool-context waste. Flagged 2026-05-08 as the next key optimization priority — bridge currently exposes the full tool list from every running server on connect; tier-1/tier-2 disclosure with meta-tool gating cuts initial context by ~80%.
 

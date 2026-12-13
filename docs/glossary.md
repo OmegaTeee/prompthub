@@ -119,8 +119,9 @@ or `progressive`, controlled by env vars `TOOL_DISCLOSURE` and
 per-client `tool_profile` fetched at startup from
 `GET /clients/{name}/tool-profile`. (Setting either env var pins
 behavior to env-driven and skips the router fetch.) Cuts initial tool
-context by ~80% on typical fleets. Plan and follow-up phases in
-`docs/notes/plans/progressive-tool-disclosure.md`.
+context by ~80% on typical fleets. Shipped via PRs #31–#33; the optional
+data-driven tier-1 phase is parked in
+`docs/superpowers/plans/2026-12-13-salvaged-notes-plan-features.md`.
 
 ### Tool profile
 
