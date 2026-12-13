@@ -312,6 +312,15 @@ final class Controller: NSObject, NSApplicationDelegate {
     var current: SelAction?
     var currentSel: Sel?
     var resultText = ""
+
+    enum StreamTarget { case result, quick }
+    var streamTarget: StreamTarget = .result
+    var quickPanel: FloatingPanel?
+    var quickInput: NSTextView?
+    var quickOutput: NSTextView?
+    var quickBar: NSStackView?
+    var quickActions: [SelAction] = []
+
     let router = RouterClient()
     var statusItem: NSStatusItem?
     var trustItem: NSMenuItem?
@@ -358,6 +367,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         let reload = NSMenuItem(title: "Reload Actions", action: #selector(reloadActions), keyEquivalent: "")
         reload.target = self
         menu.addItem(reload)
+        let quick = NSMenuItem(title: "Quick Paste Window", action: #selector(openQuickWindow), keyEquivalent: "p")
+        quick.target = self
+        quick.keyEquivalentModifierMask = [.command, .option]
+        menu.addItem(quick)
         let openCfg = NSMenuItem(title: "Open Config Folder", action: #selector(openConfig), keyEquivalent: "")
         openCfg.target = self
         menu.addItem(openCfg)
@@ -384,6 +397,19 @@ final class Controller: NSObject, NSApplicationDelegate {
     // Monitors
 
     func installMonitors() {
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            guard let self = self, let panel = self.quickPanel, panel.isVisible else { return event }
+            let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if event.keyCode == 53 {
+                self.closeQuickWindow()
+                return nil
+            }
+            if event.keyCode == 35, mods.contains(.command), mods.contains(.option) {
+                self.closeQuickWindow()
+                return nil
+            }
+            return event
+        }
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self = self else { return }
             let point = NSEvent.mouseLocation
@@ -415,6 +441,9 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.lastText = target.text
                     self.showToolbar(target)
                 }
+            }
+            if event.keyCode == 35, mods.contains(.command), mods.contains(.option) {
+                self.openQuickWindow()
             }
         }
     }
@@ -558,6 +587,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard let sel = pending ?? currentSel else { return }
         current = action
         currentSel = sel
+        streamTarget = .result
         hideToolbar()
         let output = action.output ?? "view"
         switch output {
@@ -586,7 +616,11 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func startStream(prompt: String) {
         resultText = ""
-        textView?.string = ""
+        if streamTarget == .quick {
+            quickOutput?.string = ""
+        } else {
+            textView?.string = ""
+        }
         let model = current?.model ?? "daemon"
         let maxTokens = current?.maxTokens ?? 800
         router.stream(model: model, prompt: prompt, maxTokens: maxTokens)
@@ -594,17 +628,181 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     func appendResult(_ chunk: String) {
         resultText += chunk
-        guard let textView = textView else { return }
-        textView.string = resultText
+        let targetView = streamTarget == .quick ? quickOutput : textView
+        guard let targetView = targetView else { return }
+        targetView.string = resultText
         let len = (resultText as NSString).length
-        textView.scrollRangeToVisible(NSRange(location: max(0, len - 1), length: 0))
+        targetView.scrollRangeToVisible(NSRange(location: max(0, len - 1), length: 0))
     }
 
     func finishStream(ok: Bool, msg: String) {
         if !ok && resultText.isEmpty {
-            textView?.string = msg
+            let targetView = streamTarget == .quick ? quickOutput : textView
+            targetView?.string = msg
             resultText = msg
         }
+    }
+
+    // MARK: - Quick Paste Window
+
+    func buildQuickPanel() {
+        let panel = FloatingPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 540),
+                                  styleMask: [.titled, .closable, .resizable],
+                                  backing: .buffered, defer: false)
+        panel.title = "SelectionDaemon Quick Paste"
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces]
+        panel.minSize = NSSize(width: 420, height: 320)
+
+        let root = NSStackView()
+        root.orientation = .vertical
+        root.spacing = 8
+        root.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        root.translatesAutoresizingMaskIntoConstraints = false
+        panel.contentView = root
+
+        let inputScroll = NSScrollView()
+        inputScroll.hasVerticalScroller = true
+        inputScroll.borderType = .bezelBorder
+        let input = NSTextView()
+        input.isRichText = false
+        input.font = NSFont.systemFont(ofSize: 13)
+        input.textContainerInset = NSSize(width: 8, height: 8)
+        inputScroll.documentView = input
+        quickInput = input
+        inputScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
+
+        let bar = NSStackView()
+        bar.orientation = .horizontal
+        bar.spacing = 6
+        quickBar = bar
+
+        let outScroll = NSScrollView()
+        outScroll.hasVerticalScroller = true
+        outScroll.borderType = .bezelBorder
+        let output = NSTextView()
+        output.isEditable = false
+        output.isRichText = false
+        output.font = NSFont.systemFont(ofSize: 13)
+        output.textContainerInset = NSSize(width: 8, height: 8)
+        outScroll.documentView = output
+        quickOutput = output
+        outScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 150).isActive = true
+
+        let bottom = NSStackView()
+        bottom.orientation = .horizontal
+        bottom.spacing = 8
+        let copyBtn = NSButton(title: "Copy Result", target: self, action: #selector(copyResult))
+        let closeBtn = NSButton(title: "Close", target: self, action: #selector(closeQuickWindow))
+        bottom.addArrangedSubview(copyBtn)
+        bottom.addArrangedSubview(closeBtn)
+
+        root.addArrangedSubview(inputScroll)
+        root.addArrangedSubview(bar)
+        root.addArrangedSubview(outScroll)
+        root.addArrangedSubview(bottom)
+
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: .main) { _ in
+            NSApp.deactivate()
+        }
+        quickPanel = panel
+    }
+
+    func rebuildQuickButtons() {
+        guard let bar = quickBar else { return }
+        for sub in bar.arrangedSubviews {
+            bar.removeArrangedSubview(sub)
+            sub.removeFromSuperview()
+        }
+        quickActions = cfg.config.actions.filter { $0.id != "ask" }
+        for (index, action) in quickActions.enumerated() {
+            let button = NSButton()
+            button.bezelStyle = .rounded
+            button.image = NSImage(systemSymbolName: action.symbol ?? "text.cursor", accessibilityDescription: action.title)
+            button.imagePosition = .imageOnly
+            button.toolTip = action.title
+            button.tag = index
+            button.target = self
+            button.action = #selector(quickActionClicked(_:))
+            button.widthAnchor.constraint(equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 34).isActive = true
+            bar.addArrangedSubview(button)
+        }
+    }
+
+    @objc func openQuickWindow() {
+        if quickPanel?.isVisible == true {
+            closeQuickWindow()
+            return
+        }
+        cfg.load()
+        if quickPanel == nil { buildQuickPanel() }
+        rebuildQuickButtons()
+        let captured = captureSelection()
+        if let captured = captured {
+            pending = captured
+            currentSel = captured
+            lastText = captured.text
+        }
+        let initial = captured?.text ?? (NSPasteboard.general.string(forType: .string) ?? "")
+        quickInput?.string = initial
+        quickOutput?.string = ""
+        resultText = ""
+        streamTarget = .quick
+        guard let panel = quickPanel else { return }
+        let mouse = NSEvent.mouseLocation
+        var origin = NSPoint(x: mouse.x - 320, y: mouse.y - 470)
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main {
+            let vf = screen.visibleFrame
+            origin.x = min(max(origin.x, vf.minX + 8), max(vf.minX + 8, vf.maxX - 648))
+            origin.y = min(max(origin.y, vf.minY + 8), max(vf.minY + 8, vf.maxY - 548))
+        }
+        panel.setFrameOrigin(origin)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if let input = quickInput {
+            input.becomeFirstResponder()
+            input.setSelectedRange(NSRange(location: 0, length: (initial as NSString).length))
+        }
+        NSLog("SelectionDaemon: quick window opened, prefillChars=\(initial.count)")
+    }
+
+    @objc func closeQuickWindow() {
+        if streamTarget == .quick { router.stop() }
+        quickPanel?.close()
+        NSApp.deactivate()
+    }
+
+    @objc func quickActionClicked(_ sender: NSButton) {
+        NSLog("SelectionDaemon: quick action clicked tag=\(sender.tag)")
+        guard quickActions.indices.contains(sender.tag) else { return }
+        let action = quickActions[sender.tag]
+        let text = quickInput?.string ?? ""
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            quickOutput?.string = "Paste or type text first, then pick an action."
+            return
+        }
+        let output = action.output ?? "view"
+        if output == "copy" {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(text, forType: .string)
+            return
+        }
+        if output == "openurl" {
+            let tpl = action.urlTemplate ?? ""
+            let query = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? text
+            if let url = URL(string: tpl.replacingOccurrences(of: "{{selection}}", with: query)) {
+                NSWorkspace.shared.open(url)
+            }
+            return
+        }
+        current = action
+        streamTarget = .quick
+        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+        let element = currentSel?.element ?? AXUIElementCreateApplication(pid)
+        let synth = Sel(text: text, element: element, app: currentSel?.app ?? "", bundleId: currentSel?.bundleId, bounds: nil)
+        startStream(prompt: render(action.prompt, synth))
     }
 
     // Result panel

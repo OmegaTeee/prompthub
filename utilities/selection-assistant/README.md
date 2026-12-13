@@ -43,6 +43,15 @@ icon → *Reload Actions*):
 Default actions: Translate, Explain, Summarize, Refine, Fix Grammar,
 Extract JSON, Search, Copy, Ask…
 
+## Quick Paste Window
+
+Press **⌥⌘P** (or menu-bar icon → *Quick Paste Window*) anywhere: a window
+opens pre-filled with the current selection (or your clipboard contents),
+with the action palette as buttons and a result pane below. Copy text
+natively anywhere — including terminals where Accessibility capture is
+unavailable — then ⌥⌘P, pick an action. Press ⌥⌘P again or Esc to close.
+This is the recommended workflow in terminals.
+
 ## Notes
 
 - Secure/password fields are always suppressed; blacklisted bundle IDs
