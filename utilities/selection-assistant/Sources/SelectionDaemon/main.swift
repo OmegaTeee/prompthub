@@ -293,6 +293,42 @@ func hotkeyMods(_ flags: NSEvent.ModifierFlags) -> Bool {
     return (c && o) || (c && t) || (o && t)
 }
 
+/// Session event-tap callback for the S/P hotkeys. Unlike NSEvent global
+/// monitors, a tap can swallow the event (return nil) so the frontmost app
+/// never sees e.g. Cmd-P as Print. Falls back to NSEvent monitors if the
+/// tap cannot be created (tap creation needs Input Monitoring trust).
+func selectionHotkeyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent, refcon: UnsafeMutableRawPointer?) -> Unmanaged<CGEvent>? {
+    guard let refcon = refcon else { return Unmanaged.passUnretained(event) }
+    let controller = Unmanaged<Controller>.fromOpaque(refcon).takeUnretainedValue()
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if let tap = controller.eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+        return Unmanaged.passUnretained(event)
+    }
+    guard type == .keyDown else { return Unmanaged.passUnretained(event) }
+    let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+    guard keyCode == 1 || keyCode == 35 else { return Unmanaged.passUnretained(event) }
+    let flags = event.flags
+    let c = flags.contains(.maskCommand), o = flags.contains(.maskAlternate), t = flags.contains(.maskControl)
+    let hotkey = (c && o) || (c && t) || (o && t)
+    if c || o || t {
+        NSLog("SelectionDaemon: tap keyDown code=\(keyCode) hotkey=\(hotkey)")
+    }
+    if !hotkey { return Unmanaged.passUnretained(event) }
+    DispatchQueue.main.async {
+        if keyCode == 1 {
+            let target = controller.pending ?? captureSelection() ?? captureViaCopy()
+            if let target = target {
+                controller.pending = target
+                controller.lastText = target.text
+                controller.showToolbar(target)
+            }
+        } else {
+            controller.openQuickWindow()
+        }
+    }
+    return nil
+}
+
 func axv(_ value: AnyObject) -> AXValue {
     return value as! AXValue
 }
@@ -335,6 +371,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     var trustItem: NSMenuItem?
     var lastTrust: Bool?
     var wasDragging = false
+    var eventTap: CFMachPort?
 
     var trigger: String { cfg.config.trigger ?? "immediate" }
     var opacity: CGFloat { CGFloat(cfg.config.opacity ?? 1.0) }
@@ -395,6 +432,14 @@ final class Controller: NSObject, NSApplicationDelegate {
         enabledState.toggle()
         sender.state = enabledState ? .on : .off
         if !enabledState { hideToolbar() }
+        // Persist so a restart doesn't silently re-enable.
+        let file = cfg.dirURL.appendingPathComponent("actions.json")
+        if var obj = (try? Data(contentsOf: file)).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] {
+            obj["enabled"] = enabledState
+            if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: file)
+            }
+        }
     }
 
     @objc func reloadActions() { cfg.load() }
@@ -406,6 +451,16 @@ final class Controller: NSObject, NSApplicationDelegate {
     // Monitors
 
     func installMonitors() {
+        let tapMask: CGEventMask = CGEventMask(1) << CGEventMask(CGEventType.keyDown.rawValue)
+        if let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: tapMask, callback: selectionHotkeyTapCallback, userInfo: Unmanaged.passUnretained(self).toOpaque()) {
+            eventTap = tap
+            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+            CGEvent.tapEnable(tap: tap, enable: true)
+            NSLog("SelectionDaemon: CGEventTap installed (hotkey events swallowed before apps)")
+        } else {
+            NSLog("SelectionDaemon: CGEventTap unavailable; NSEvent monitor fallback (hotkeys not swallowed)")
+        }
         NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] _ in
             self?.hideToolbar()
         }
@@ -579,16 +634,19 @@ final class Controller: NSObject, NSApplicationDelegate {
 
         var x: CGFloat
         var y: CGFloat
-        let screenH = NSScreen.screens.map { $0.frame.maxY }.max() ?? 900
-        if let bounds = sel.bounds {
+        // AX bounds use the MAIN screen's top-left as origin (not the
+        // tallest screen across displays) — mixing them strands the panel.
+        let mainH = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+            ?? NSScreen.main?.frame.height ?? 900
+        if let bounds = sel.bounds, bounds != .zero, bounds.width > 0, bounds.height > 0 {
             // Centered on the selection; below it unless that would leave
             // the visible frame, then above (orientation-aware placement).
             x = bounds.midX - width / 2
-            let belowY = screenH - bounds.maxY - height - 6
-            let probe = NSPoint(x: bounds.midX, y: screenH - bounds.midY)
+            let belowY = mainH - bounds.maxY - height - 6
+            let probe = NSPoint(x: bounds.midX, y: mainH - bounds.midY)
             let vf = NSScreen.screens.first(where: { $0.frame.contains(probe) })?.visibleFrame
             if let vf = vf, belowY < vf.minY + 4 {
-                y = screenH - bounds.minY + 6
+                y = mainH - bounds.minY + 6
             } else {
                 y = belowY
             }
