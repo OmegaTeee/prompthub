@@ -35,6 +35,10 @@ cat > "${APP_DEST}/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+# NOTE: ad-hoc signing — the code signature changes on every rebuild, and
+# macOS ties the Accessibility grant to it. After each reinstall you must
+# remove + re-add SelectionDaemon.app in Privacy & Security -> Accessibility
+# (a stale toggled-on entry silently blocks capture).
 codesign -s - --force "${APP_DEST}" >/dev/null 2>&1 || true
 
 echo "==> config ${CFG_DIR}/actions.json"

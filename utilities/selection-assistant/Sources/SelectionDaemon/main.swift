@@ -207,6 +207,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     var resultText = ""
     let router = RouterClient()
     var statusItem: NSStatusItem?
+    var trustItem: NSMenuItem?
+    var lastTrust: Bool?
 
     var trigger: String { cfg.config.trigger ?? "immediate" }
     var opacity: CGFloat { CGFloat(cfg.config.opacity ?? 1.0) }
@@ -241,6 +243,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         toggle.target = self
         toggle.state = enabledState ? .on : .off
         menu.addItem(toggle)
+        let trust = NSMenuItem(title: "Accessibility: …", action: nil, keyEquivalent: "")
+        trust.isEnabled = false
+        menu.addItem(trust)
+        trustItem = trust
         let reload = NSMenuItem(title: "Reload Actions", action: #selector(reloadActions), keyEquivalent: "")
         reload.target = self
         menu.addItem(reload)
@@ -301,6 +307,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     // Polling
 
     @objc func poll() {
+        let trusted = AXIsProcessTrusted()
+        if trusted != lastTrust {
+            lastTrust = trusted
+            NSLog("SelectionDaemon: Accessibility trusted=%@", trusted ? "YES" : "NO")
+            trustItem?.title = trusted
+                ? "Accessibility: Granted"
+                : "Accessibility: Not Granted (remove + re-add app in Settings)"
+        }
         guard enabledState else { hideToolbar(); return }
         guard let sel = captureSelection() else {
             hideToolbar()
