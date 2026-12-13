@@ -35,11 +35,12 @@ cat > "${APP_DEST}/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
-# NOTE: ad-hoc signing — the code signature changes on every rebuild, and
-# macOS ties the Accessibility grant to it. After each reinstall you must
-# remove + re-add SelectionDaemon.app in Privacy & Security -> Accessibility
-# (a stale toggled-on entry silently blocks capture).
-codesign -s - --force "${APP_DEST}" >/dev/null 2>&1 || true
+# NOTE: ad-hoc signing with a designated requirement pinned to the bundle
+# identifier. macOS ties TCC grants (Accessibility/Input Monitoring) to the
+# designated requirement; pinning it to the identifier (instead of the
+# per-build CDHash) means future rebuilds keep existing grants. If capture
+# ever silently stops, remove + re-add the app in Privacy & Security.
+codesign -s - --force --requirements '=designated => identifier "com.visualval.selectiondaemon"' "${APP_DEST}" >/dev/null 2>&1 || true
 
 echo "==> config ${CFG_DIR}/actions.json"
 mkdir -p "${CFG_DIR}"

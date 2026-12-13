@@ -406,6 +406,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     // Monitors
 
     func installMonitors() {
+        NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] _ in
+            self?.hideToolbar()
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.hideToolbar()
+        }
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             guard let self = self, let panel = self.quickPanel, panel.isVisible else { return event }
             let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -500,13 +508,21 @@ final class Controller: NSObject, NSApplicationDelegate {
             lastText = sel.text
             pending = sel
             if trigger == "immediate" {
-                showToolbar(sel)
+                // Defer while the mouse is still dragging: the selection is
+                // changing every poll and rebuilding the panel would flicker.
+                if NSEvent.pressedMouseButtons == 0 {
+                    showToolbar(sel)
+                }
             } else if trigger == "command" && commandDown {
                 showToolbar(sel)
             }
-        } else if trigger == "command" && commandDown && toolbar == nil {
-            pending = sel
-            showToolbar(sel)
+        } else if toolbar == nil {
+            if trigger == "immediate" && NSEvent.pressedMouseButtons == 0 {
+                showToolbar(sel)
+            } else if trigger == "command" && commandDown {
+                pending = sel
+                showToolbar(sel)
+            }
         }
     }
 
@@ -563,19 +579,28 @@ final class Controller: NSObject, NSApplicationDelegate {
 
         var x: CGFloat
         var y: CGFloat
+        let screenH = NSScreen.screens.map { $0.frame.maxY }.max() ?? 900
         if let bounds = sel.bounds {
-            let screenH = NSScreen.screens.map { $0.frame.maxY }.max() ?? 900
-            x = bounds.minX
-            y = screenH - bounds.maxY - height - 6
+            // Centered on the selection; below it unless that would leave
+            // the visible frame, then above (orientation-aware placement).
+            x = bounds.midX - width / 2
+            let belowY = screenH - bounds.maxY - height - 6
+            let probe = NSPoint(x: bounds.midX, y: screenH - bounds.midY)
+            let vf = NSScreen.screens.first(where: { $0.frame.contains(probe) })?.visibleFrame
+            if let vf = vf, belowY < vf.minY + 4 {
+                y = screenH - bounds.minY + 6
+            } else {
+                y = belowY
+            }
         } else {
             let mouse = NSEvent.mouseLocation
             x = mouse.x
             y = mouse.y - height - 10
         }
         let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: x, y: y)) }) ?? NSScreen.main
-        if let frame = screen?.frame {
-            x = min(max(x, frame.minX + 4), max(frame.minX + 4, frame.maxX - width - 4))
-            y = max(y, frame.minY + 4)
+        if let vf = screen?.visibleFrame {
+            x = min(max(x, vf.minX + 4), max(vf.minX + 4, vf.maxX - width - 4))
+            y = min(max(y, vf.minY + 4), max(vf.minY + 4, vf.maxY - height - 4))
         }
         panel.setFrameOrigin(NSPoint(x: x, y: y))
         panel.orderFront(nil)

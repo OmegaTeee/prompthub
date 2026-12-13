@@ -75,6 +75,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Fixed
 
+- **selection-daemon placement and hide behavior (from Cherry Studio study)**: toolbar centers on the selection and flips above it when below doesn't fit the visible frame, hides on scroll/app-switch, defers showing until mouse-drag ends (no flicker), and Finder is blacklisted by default; installs now pin the codesign designated requirement to the bundle identifier so TCC grants survive rebuilds.
 - **selection-daemon Quick Paste buttons show titles**: palette buttons now render icon + action name (window widened to fit) instead of icon-only with tooltips.
 - **selection-daemon hotkeys with swapped Option/Command**: hotkey chords now accept any two of Cmd/Opt/Ctrl and hold-⌘ trigger mode accepts either modifier, so hidutil-flipped left modifiers (dotfiles `com.local.keyremap`) work; S/P keyDowns are logged with flags for diagnosis.
 - **selection-daemon actions and terminal support**: result panel no longer uses frame autosave (could strand it off-screen), streaming requests retain their URLSession with a plain-request fallback, a hold-⌘ trigger mode was added, and AX-poor terminals are captured via drag-end Cmd-C fallback with clipboard restore.

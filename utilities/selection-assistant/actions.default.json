@@ -4,6 +4,7 @@
   "copy_fallback": true,
   "opacity": 1.0,
   "blacklist": [
+    "com.apple.finder",
     "com.apple.keychainaccess",
     "com.1password.1password"
   ],
