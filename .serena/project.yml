@@ -39,7 +39,6 @@ ls_specific_settings:
 #     - "**/obj/**"
 # Note: global ignored_paths from serena_config.yml are also applied additively.
 ignored_paths:
-  - "utilities/llama.cpp.symlink/**"
   - "mcps/node_modules/**"
 
 # whether the project is in read-only mode
