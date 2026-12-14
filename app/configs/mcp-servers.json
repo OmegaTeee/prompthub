@@ -161,6 +161,21 @@
       "health_check_interval": 30,
       "proxy_timeout": 300,
       "description": "Serena LSP code intel for fontforge"
+    },
+    "deja": {
+      "package": "deja-vu",
+      "transport": "stdio",
+      "command": "/opt/homebrew/bin/deja",
+      "args": ["mcp"],
+      "env": {
+        "DEJA_OFFLINE": "1"
+      },
+      "auto_start": false,
+      "restart_on_failure": true,
+      "max_restarts": 3,
+      "health_check_interval": 30,
+      "proxy_timeout": 300,
+      "description": "Cross-agent session history search and handoff over local transcripts (deja-vu MCP, local index, no LLM)"
     }
   }
 }
