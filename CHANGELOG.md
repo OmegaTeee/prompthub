@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/) and seman
 
 ### Added
 
+- **Deja transcript evidence in harness `ask`**: fourth evidence source via the fleet `deja` MCP (search mode, on-demand start, `--no-deja` to skip) with synthesis precedence rules (transcripts = narrative only, verified against RAG), synthesis retry/empty-response handling, a `deja-recall` eval task, and transcript-recall guidance in the `ornith-memory` skill.
 - **Deja fleet server**: registered `deja` (deja-vu binary, offline mode) in the bridge fleet for cross-agent session-history search and handoff over local transcripts from 53 coding agents (local index, no LLM, credential redaction at index time); the OpenDock OpenCode plugin entry is V1-only, so the V2-compatible MCP server path is used instead.
 - **Ornith harness `serena` subcommand**: read-only report of serena version, shell-adapter registration (dotfiles `serena-shell-adapter` in the uv venv), per-project languages/ignored paths/cache age/memories derived from fleet config, fleet instance status, and optional `--health` health-checks.
 - **Ornith harness clean workflow with plan/act modes**: `ornith-harness clean` inventories stale living docs (≥99 days, archives excluded) with inbound-link counts, a numbered picklist, and a hashed plan file; execution requires an explicit act-mode switch, revalidates content/links/staleness, supports `--dry-run` preview of exact `git rm` commands, is single-use, and auto-reverts to plan mode — plus a full user guide for the harness.

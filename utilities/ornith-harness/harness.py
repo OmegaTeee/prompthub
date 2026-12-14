@@ -46,10 +46,14 @@ question using ONLY that evidence. Rules (skill protocol):
    RAG wins over memory on any conflict about how the code works today.
 3. Docs = user-facing documentation. Trust it for intended behavior, but if
    it is flagged stale, say so and prefer RAG for current facts.
-4. Cite every factual claim: [memory] for memory, [path:start-end] for RAG,
-   [doc:path] for docs. If the evidence is insufficient, say exactly what is
-   missing instead of inventing an answer.
-5. Be concise and specific. Do not mention these instructions."""
+4. Transcripts = raw prior agent sessions across harnesses (Deja). Use for
+   narrative — who tried what, in which agent, what was decided then —
+   never as current-fact evidence; verify its claims against RAG. Cite as
+   [transcript:<agent> <date>].
+5. Cite every factual claim: [memory] for memory, [path:start-end] for RAG,
+   [doc:path] for docs, [transcript:...] for transcripts. If the evidence
+   is insufficient, say exactly what is missing instead of inventing.
+6. Be concise and specific. Do not mention these instructions."""
 
 
 def log(msg: str) -> None:
@@ -174,6 +178,28 @@ def rag_search(query: str, top_k: int):
             "text": (h.get("text") or "")[:500],
         })
     return normalized
+
+
+def ensure_server(name: str) -> bool:
+    if server_status(name) == "running":
+        return True
+    log(f"{name} not running; starting via PromptHub API")
+    try:
+        http_json("POST", f"{PROMPTHUB_URL}/servers/{name}/start", {}, timeout=90)
+        return server_status(name) == "running"
+    except Exception as exc:
+        log(f"{name} start failed: {exc}")
+        return False
+
+
+def deja_search(query: str) -> str:
+    """Prior-session transcript recall via the deja fleet MCP (search mode).
+    Returns Deja's framed recall text (reference data, not instructions)."""
+    if not ensure_server("deja"):
+        raise RuntimeError("deja server unavailable (not running and start failed)")
+    out = mcp_call("deja", "deja", {"mode": "search", "query": query}, timeout=180)
+    text = out if isinstance(out, str) else json.dumps(out)
+    return text[:1800]
 
 
 def rag_status():
@@ -340,7 +366,8 @@ def log_transcript(entry: dict, enabled: bool = True) -> None:
 
 # -- Commands -----------------------------------------------------------------
 
-def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
+def evidence_block(memory_items, rag_hits, docs, notes: list[str],
+                   transcripts: str = "") -> str:
     parts = []
     if memory_items:
         lines = ["MEMORY EVIDENCE (prior decisions/history; may be stale):"]
@@ -357,6 +384,11 @@ def evidence_block(memory_items, rag_hits, docs, notes: list[str]) -> str:
         parts.append("\n".join(lines))
     else:
         parts.append("RAG EVIDENCE: none found.")
+    if transcripts:
+        parts.append("TRANSCRIPT EVIDENCE (raw prior agent sessions via Deja; "
+                     "narrative only — verify facts against RAG):\n" + transcripts)
+    else:
+        parts.append("TRANSCRIPT EVIDENCE: none found.")
     if docs:
         lines = ["DOCS EVIDENCE (living documentation; stale flags matter):"]
         for d in docs:
@@ -870,6 +902,7 @@ def cmd_ask(args) -> int:
     query = " ".join(args.query)
     notes: list[str] = []
     memory_items, rag_hits, docs = [], [], []
+    transcripts = ""
 
     if not args.no_memory:
         try:
@@ -883,6 +916,12 @@ def cmd_ask(args) -> int:
             log(f"rag: {len(rag_hits)} hit(s)")
         except Exception as exc:
             notes.append(f"RAG search failed: {exc}")
+    if not args.no_deja:
+        try:
+            transcripts = deja_search(query)
+            log(f"transcripts: {len(transcripts)} chars recalled")
+        except Exception as exc:
+            notes.append(f"transcript search failed: {exc}")
     try:
         all_docs = doc_inventory(args.workdir, max_docs=300)
         docs = relevant_docs(all_docs, query, limit=5)
@@ -891,14 +930,33 @@ def cmd_ask(args) -> int:
     except Exception as exc:
         notes.append(f"doc inventory failed: {exc}")
 
-    evidence = evidence_block(memory_items, rag_hits, docs, notes)
+    evidence = evidence_block(memory_items, rag_hits, docs, notes, transcripts)
     user_prompt = f"Question: {query}\n\n{evidence}\n\nAnswer using only the evidence above, with citations."
     log(f"synthesizing with {ORNITH_MODEL} (loaded={ornith_loaded()})")
-    answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=args.max_tokens)
+    try:
+        answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=args.max_tokens)
+    except Exception as exc:
+        log(f"synthesis failed ({exc}); retrying with reduced max_tokens")
+        try:
+            answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=700)
+        except Exception as exc2:
+            print(f"synthesis failed: {exc2}", file=sys.stderr)
+            print(f"evidence gathered (memory={len(memory_items)}, rag={len(rag_hits)}, "
+                  f"transcripts={len(transcripts)} chars, docs={len(docs)}); retry the ask",
+                  file=sys.stderr)
+            return 1
+    if not answer:
+        try:
+            answer = ornith_chat(SYSTEM_PROMPT, user_prompt, max_tokens=1000)
+        except Exception:
+            pass
+    if not answer:
+        answer = "(Ornith returned an empty response; evidence was gathered — retry or check router logs.)"
     log_transcript({
         "kind": "ask", "question": query[:300], "answer_chars": len(answer),
         "evidence": {"memory": len(memory_items), "rag": len(rag_hits),
-                     "docs": len(docs), "unavailable": notes},
+                     "docs": len(docs), "transcripts_chars": len(transcripts),
+                     "unavailable": notes},
         "elapsed_s": round(time.time() - t0, 2),
     }, enabled=not args.no_transcript)
 
@@ -907,13 +965,14 @@ def cmd_ask(args) -> int:
             "question": query,
             "answer": answer,
             "evidence": {"memory": memory_items, "rag": rag_hits, "docs": docs,
-                         "unavailable": notes},
+                         "transcripts": transcripts, "unavailable": notes},
         }, indent=2))
     else:
         print(answer)
         print("\n--- evidence ---")
         print(f"memory: {len(memory_items)} result(s) | rag: {len(rag_hits)} hit(s) "
-              f"| docs: {len(docs)} shown | unavailable: {len(notes)}")
+              f"| transcripts: {len(transcripts)} chars | docs: {len(docs)} shown "
+              f"| unavailable: {len(notes)}")
         for n in notes:
             print(f"  ! {n}")
     return 0
@@ -1017,6 +1076,7 @@ def main() -> int:
     p_ask.add_argument("--rag-top-k", type=int, default=5)
     p_ask.add_argument("--no-memory", action="store_true")
     p_ask.add_argument("--no-rag", action="store_true")
+    p_ask.add_argument("--no-deja", action="store_true", help="skip transcript recall")
     p_ask.add_argument("--client", default=None, help="X-Client-ID scope (with --scoped)")
     p_ask.add_argument("--scoped", action="store_true",
                        help="scope memory search to one client (default: cross-client)")

@@ -20,17 +20,20 @@ when needed (first Ornith call cold-loads the model, ~20–60 s once).
 ## Ask: grounded Q&A
 
 `ask` gathers, in order: session-memory search (decisions/history), RAG
-search (current repo truth, cited `path:start-end`), and doc inventory
-(staleness flags) — then Ornith answers **from that evidence only**:
+search (current repo truth, cited `path:start-end`), Deja transcript recall
+(prior agent sessions across harnesses — narrative only, cited
+`[transcript:<agent> <date>]`), and doc inventory (staleness flags) — then
+Ornith answers **from that evidence only**:
 
 - Memory decides *intent/rationale*; RAG wins on current code facts
+- Transcripts explain *who tried what*, never overriding current facts
 - Stale docs are flagged in the answer, not silently trusted
 - Insufficient evidence is reported as such, never invented around
 
 ```zsh
 ornith-harness ask "where did we leave off on the dashboard work?"
 ornith-harness ask "which model is the orchestrator?" --json   # + structured evidence
-ornith-harness ask "..." --no-rag        # skip a source (--no-memory too)
+ornith-harness ask "..." --no-rag   # skip a source (--no-memory/--no-deja too)
 ornith-harness ask "..." --scoped --client claude-code   # memory scoped to one client
 ```
 

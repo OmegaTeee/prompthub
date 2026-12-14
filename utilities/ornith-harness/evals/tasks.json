@@ -33,6 +33,13 @@
     "min_memory": 0
   },
   {
+    "id": "deja-recall",
+    "question": "what did previous agent sessions decide about circuit breaker failure thresholds?",
+    "contains_any": [["threshold"]],
+    "regex": "(?i)(codex|claude|opencode)",
+    "min_rag": 0
+  },
+  {
     "id": "latest-plans",
     "question": "what are the latest plans in prompthub?",
     "contains_any": [["rag-dashboard"], ["project-intel"]],
