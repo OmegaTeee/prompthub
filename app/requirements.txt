@@ -18,7 +18,7 @@ mypy>=1.8.0
 keyring>=25.7.0
 
 # Structured logging for audit trails
-structlog>=25.0.0
+structlog>=26.1.0
 
 # Async SQLite for persistent activity log
 aiosqlite>=0.22.1
